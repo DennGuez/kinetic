@@ -16,8 +16,8 @@ class AppColors {
   static const Color outline = Color(0xFF8e9379);
   static const Color outlineVariant = Color(0xFF444933);
   static const Color surfaceTint = Color(0xFFabd600);
-  static const Color primary = Color(0xFFffffff);
-  static const Color onPrimary = Color(0xFF283500);
+  static const Color primary = Color(0xFFCCFF00);
+  static const Color onPrimary = Color(0xFF000000);
   static const Color primaryContainer = Color(0xFFc3f400);
   static const Color onPrimaryContainer = Color(0xFF556d00);
   static const Color inversePrimary = Color(0xFF506600);

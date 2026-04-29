@@ -9,8 +9,8 @@ class AppTheme {
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme.dark(
-        primary: AppColors.primaryFixed,
-        onPrimary: AppColors.onPrimaryFixed,
+        primary: AppColors.primary,
+        onPrimary: AppColors.onPrimary,
         secondary: AppColors.secondary,
         onSecondary: AppColors.onSecondary,
         surface: AppColors.surface,

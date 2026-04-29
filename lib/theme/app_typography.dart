@@ -5,8 +5,8 @@ class AppTypography {
   static TextStyle get displayLg => GoogleFonts.lexend(
         fontSize: 40,
         fontWeight: FontWeight.w700,
-        height: 48 / 40, // lineHeight / fontSize
-        letterSpacing: -0.02 * 40, // em to px
+        height: 48 / 40,
+        letterSpacing: -0.02 * 40,
       );
 
   static TextStyle get headlineMd => GoogleFonts.lexend(
@@ -16,21 +16,21 @@ class AppTypography {
         letterSpacing: -0.01 * 24,
       );
 
-  static TextStyle get bodyLg => GoogleFonts.inter(
+  static TextStyle get bodyLg => GoogleFonts.lexend(
         fontSize: 16,
         fontWeight: FontWeight.w400,
         height: 24 / 16,
         letterSpacing: 0,
       );
 
-  static TextStyle get bodySm => GoogleFonts.inter(
+  static TextStyle get bodySm => GoogleFonts.lexend(
         fontSize: 14,
         fontWeight: FontWeight.w400,
         height: 20 / 14,
         letterSpacing: 0,
       );
 
-  static TextStyle get labelBold => GoogleFonts.inter(
+  static TextStyle get labelBold => GoogleFonts.lexend(
         fontSize: 12,
         fontWeight: FontWeight.w700,
         height: 16 / 12,
