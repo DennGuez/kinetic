@@ -92,7 +92,7 @@ class WelcomePage extends StatelessWidget {
                   const SizedBox(width: 12),
                   const Icon(Icons.arrow_forward_rounded, size: 28),
                 ],
-              ),
+                ),
             ),
           ),
         ),
