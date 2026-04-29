@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 import '../widgets/welcome_hero.dart';
@@ -10,20 +11,48 @@ class WelcomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 60),
-              const WelcomeHero(),
-              const Spacer(),
-              _buildCTAs(context),
-              const SizedBox(height: 40),
-            ],
+      body: Stack(
+        children: [
+          // Background Image with Gradient Overlay
+          Positioned.fill(
+            child: Image.network(
+              'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=2070&auto=format&fit=crop',
+              fit: BoxFit.cover,
+            ),
           ),
-        ),
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.background.withOpacity(0.4),
+                    AppColors.background.withOpacity(0.8),
+                    AppColors.background,
+                  ],
+                  stops: const [0.0, 0.5, 0.9],
+                ),
+              ),
+            ),
+          ),
+          
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 60),
+                  const WelcomeHero(),
+                  const Spacer(),
+                  _buildCTAs(context),
+                  const SizedBox(height: 40),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -36,7 +65,7 @@ class WelcomePage extends StatelessWidget {
           height: 56,
           child: ElevatedButton(
             onPressed: () {
-              // TODO: Navigate to Sign Up
+              context.go('/home');
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
@@ -50,6 +79,7 @@ class WelcomePage extends StatelessWidget {
               'GET STARTED',
               style: AppTypography.labelBold.copyWith(
                 letterSpacing: 0.1 * 12,
+                fontSize: 20
               ),
             ),
           ),
@@ -60,7 +90,7 @@ class WelcomePage extends StatelessWidget {
           height: 56,
           child: OutlinedButton(
             onPressed: () {
-              // TODO: Navigate to Login
+              context.go('/home');
             },
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: Colors.white.withOpacity(0.1)),
@@ -69,10 +99,11 @@ class WelcomePage extends StatelessWidget {
               ),
             ),
             child: Text(
-              'SIGN IN',
+              'LOGIN',
               style: AppTypography.labelBold.copyWith(
                 color: Colors.white,
                 letterSpacing: 0.1 * 12,
+                fontSize: 20
               ),
             ),
           ),
