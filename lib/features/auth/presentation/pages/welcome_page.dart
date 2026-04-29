@@ -60,26 +60,38 @@ class WelcomePage extends StatelessWidget {
   Widget _buildCTAs(BuildContext context) {
     return Column(
       children: [
-        SizedBox(
-          width: double.infinity,
-          height: 56,
-          child: ElevatedButton(
-            onPressed: () {
-              context.go('/home');
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.onPrimary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+        Transform(
+          transform: Matrix4.skewX(-0.1),
+          child: SizedBox(
+            width: double.infinity,
+            height: 60,
+            child: ElevatedButton(
+              onPressed: () {
+                context.go('/home');
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.onPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                elevation: 8,
+                shadowColor: AppColors.primary.withOpacity(0.4),
               ),
-              elevation: 0,
-            ),
-            child: Text(
-              'GET STARTED',
-              style: AppTypography.labelBold.copyWith(
-                letterSpacing: 0.1 * 12,
-                fontSize: 20
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'GET STARTED',
+                    style: AppTypography.labelBold.copyWith(
+                      letterSpacing: 0.1 * 12,
+                      fontSize: 22,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Icon(Icons.arrow_forward_rounded, size: 28),
+                ],
               ),
             ),
           ),
