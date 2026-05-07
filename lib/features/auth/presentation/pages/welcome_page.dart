@@ -27,8 +27,8 @@ class WelcomePage extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    AppColors.background.withOpacity(0.4),
-                    AppColors.background.withOpacity(0.8),
+                    AppColors.background.withValues(alpha: 0.4),
+                    AppColors.background.withValues(alpha: 0.8),
                     AppColors.background,
                   ],
                   stops: const [0.0, 0.5, 0.9],
@@ -67,7 +67,7 @@ class WelcomePage extends StatelessWidget {
             height: 60,
             child: ElevatedButton(
               onPressed: () {
-                context.go('/signup');
+                context.push('/signup');
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -76,7 +76,7 @@ class WelcomePage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 elevation: 8,
-                shadowColor: AppColors.primary.withOpacity(0.4),
+                shadowColor: AppColors.primary.withValues(alpha: 0.4),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -102,10 +102,10 @@ class WelcomePage extends StatelessWidget {
           height: 56,
           child: OutlinedButton(
             onPressed: () {
-              context.go('/login');
+              context.push('/login');
             },
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: Colors.white.withOpacity(0.1)),
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

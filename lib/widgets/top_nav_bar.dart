@@ -33,7 +33,7 @@ class TopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                   const SizedBox(width: 12),
                   Text(
-                    'Elite Performance',
+                    'KINETIC',
                     style: AppTypography.bodyLg.copyWith(
                       fontFamily: 'Lexend',
                       fontWeight: FontWeight.w700,

@@ -63,7 +63,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.close, color: AppColors.onSurface),
-                        onPressed: () => context.go('/welcome'),
+                        onPressed: () => context.pop(),
                       ),
                       const Spacer(),
                       Text(

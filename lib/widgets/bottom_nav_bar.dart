@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 
 class BottomNavBar extends StatelessWidget {
-  const BottomNavBar({super.key});
+  final int currentIndex;
+
+  const BottomNavBar({
+    super.key,
+    this.currentIndex = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -27,24 +33,32 @@ class BottomNavBar extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _buildNavItem(
+              context: context,
               icon: Icons.dashboard,
               label: 'HOME',
-              isActive: true,
+              isActive: currentIndex == 0,
+              route: '/home',
             ),
             _buildNavItem(
+              context: context,
               icon: Icons.insights,
               label: 'STATS',
-              isActive: false,
+              isActive: currentIndex == 1,
+              route: '/stats',
             ),
             _buildNavItem(
+              context: context,
               icon: Icons.event_note,
               label: 'ROUTINES',
-              isActive: false,
+              isActive: currentIndex == 2,
+              route: '/routines',
             ),
             _buildNavItem(
+              context: context,
               icon: Icons.settings,
               label: 'SETTINGS',
-              isActive: false,
+              isActive: currentIndex == 3,
+              route: '/settings',
             ),
           ],
         ),
@@ -53,9 +67,11 @@ class BottomNavBar extends StatelessWidget {
   }
 
   Widget _buildNavItem({
+    required BuildContext context,
     required IconData icon,
     required String label,
     required bool isActive,
+    required String route,
   }) {
     final color = isActive
         ? AppColors.bottomBarActiveText
@@ -63,7 +79,11 @@ class BottomNavBar extends StatelessWidget {
 
     return Expanded(
       child: InkWell(
-        onTap: () {},
+        onTap: () {
+          if (!isActive) {
+            context.go(route);
+          }
+        },
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [

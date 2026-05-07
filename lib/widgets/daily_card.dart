@@ -69,7 +69,7 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       padding: const EdgeInsets.all(20),
       child: Row(
@@ -78,7 +78,7 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.primaryFixed.withOpacity(0.2),
+              color: AppColors.primaryFixed.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -120,10 +120,10 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primaryFixed.withOpacity(0.4), width: 2),
+        border: Border.all(color: AppColors.primaryFixed.withValues(alpha: 0.4), width: 2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.5),
+            color: Colors.black.withValues(alpha: 0.5),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -198,7 +198,7 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withOpacity(0.05)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         ),
         padding: const EdgeInsets.all(20),
         child: Row(

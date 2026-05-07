@@ -15,7 +15,7 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: const TopNavBar(),
       extendBody: true,
-      bottomNavigationBar: const BottomNavBar(),
+      bottomNavigationBar: const BottomNavBar(currentIndex: 0),
       body: Stack(
         children: [
           // Ambient Background Glow
@@ -30,7 +30,7 @@ class HomeScreen extends StatelessWidget {
                   center: const Alignment(0, -1.0), // top
                   radius: 0.8,
                   colors: [
-                    AppColors.primaryFixed.withOpacity(0.05),
+                    AppColors.primaryFixed.withValues(alpha: 0.05),
                     AppColors.background,
                     AppColors.background,
                   ],

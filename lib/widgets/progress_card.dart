@@ -11,7 +11,7 @@ class ProgressCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -30,7 +30,7 @@ class ProgressCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryFixed.withOpacity(0.1),
+                  color: AppColors.primaryFixed.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Text(
@@ -77,7 +77,7 @@ class ProgressCard extends StatelessWidget {
               ),
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(9999),
                 ),
               ),
