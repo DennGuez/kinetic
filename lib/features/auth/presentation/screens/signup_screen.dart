@@ -65,7 +65,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.arrow_back, color: AppColors.onSurface),
-                        onPressed: () => context.pop(),
+                        onPressed: () => context.go('/welcome'),
                       ),
                       Expanded(
                         child: Center(
