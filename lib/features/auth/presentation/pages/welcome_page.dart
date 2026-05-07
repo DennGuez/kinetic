@@ -67,7 +67,7 @@ class WelcomePage extends StatelessWidget {
             height: 60,
             child: ElevatedButton(
               onPressed: () {
-                context.go('/home');
+                context.go('/signup');
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -102,7 +102,7 @@ class WelcomePage extends StatelessWidget {
           height: 56,
           child: OutlinedButton(
             onPressed: () {
-              context.go('/home');
+              context.go('/login');
             },
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: Colors.white.withOpacity(0.1)),
