@@ -1,4 +1,4 @@
-package com.example.kinetic
+package com.kinetic.app
 
 import io.flutter.embedding.android.FlutterActivity
 

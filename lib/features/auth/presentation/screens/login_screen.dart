@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
+import '../../providers/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
 import '../widgets/social_login_button.dart';
 
@@ -27,7 +28,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   void _onLogin() {
     if (_formKey.currentState?.validate() ?? false) {
-      // TODO: Implement Supabase login
+      // Email login not yet wired up.
       context.go('/home');
     }
   }
@@ -181,7 +182,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     width: 20,
                                     height: 20,
                                   ),
-                                  onPressed: () {},
+                                  onPressed: () => ref.read(authServiceProvider).signInWithGoogle(),
                                 ),
                               ),
                               const SizedBox(width: 16),
@@ -189,7 +190,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 child: SocialLoginButton(
                                   text: 'FACEBOOK',
                                   icon: const Icon(Icons.facebook, color: Colors.blue, size: 20),
-                                  onPressed: () {},
+                                  onPressed: () => ref.read(authServiceProvider).signInWithFacebook(),
                                 ),
                               ),
                             ],

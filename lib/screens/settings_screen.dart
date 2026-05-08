@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/top_nav_bar.dart';
 import '../widgets/bottom_nav_bar.dart';
+import '../features/auth/providers/auth_provider.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -24,7 +27,7 @@ class SettingsScreen extends StatelessWidget {
                     Text('Settings', style: AppTypography.displayLg.copyWith(color: AppColors.onBackground)),
                     const SizedBox(height: 32),
                     _buildSectionHeader('PROFILE'),
-                    _buildProfileSection(),
+                    _buildProfileSection(ref),
                     const SizedBox(height: 24),
                     _buildSectionHeader('PREFERENCES'),
                     _buildPreferencesSection(),
@@ -33,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
                     _buildDataManagementSection(),
                     const SizedBox(height: 24),
                     _buildSectionHeader('ABOUT'),
-                    _buildAboutSection(),
+                    _buildAboutSection(context, ref),
                   ],
                 ),
               ),
@@ -58,7 +61,11 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileSection() {
+  Widget _buildProfileSection(WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    final avatarUrl = user?.userMetadata?['avatar_url'] as String?;
+    final name = user?.userMetadata?['full_name'] as String? ?? user?.email ?? 'Guest User';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -68,24 +75,29 @@ class SettingsScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.primary, width: 2),
-              image: const DecorationImage(
-                image: NetworkImage('https://lh3.googleusercontent.com/aida-public/AB6AXuDG2J3_Mk3Pqj35GmKirxIgGxcwNgHJspvCQiqdZe2MIkn9Tch4Zy0S_VUAUPZKOQU412e7BsBcA7n15zWOdu6kiUdO9OmsLQuOF4IEApau_TMpAp33xsstuHkeswqnpM2Et6Hdca_NsxGaS1K6vF8SWYui2FgI88AdzN1lQHMV7EjHUI9caROdzZgtSKqYDxTRYEX3NkVVU8EhmcWWQZLHMSIkFfNf8gv4fXud1I6YKQaIcUbMqvYMizDmzy997bytU5GPb_r9SIo'),
-                fit: BoxFit.cover,
+          if (avatarUrl != null)
+            CircleAvatar(
+              radius: 32,
+              backgroundImage: NetworkImage(avatarUrl),
+              backgroundColor: AppColors.surfaceContainerHigh,
+            )
+          else
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.primary, width: 2),
+                color: AppColors.surfaceContainerHigh,
               ),
+              child: const Icon(Icons.person, size: 32, color: AppColors.onSurfaceVariant),
             ),
-          ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Alex Rivera', style: AppTypography.displayLg.copyWith(fontSize: 24, color: AppColors.onBackground)),
+                Text(name, style: AppTypography.displayLg.copyWith(fontSize: 24, color: AppColors.onBackground)),
                 Text('Pro Member', style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant)),
               ],
             ),
@@ -174,7 +186,7 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAboutSection() {
+  Widget _buildAboutSection(BuildContext context, WidgetRef ref) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLow,
@@ -197,7 +209,23 @@ class SettingsScreen extends StatelessWidget {
           _buildSettingsTile(
             icon: Icons.privacy_tip,
             title: 'Privacy Policy',
-            showBottomBorder: false,
+            showBottomBorder: true,
+          ),
+          InkWell(
+            onTap: () async {
+              await ref.read(authServiceProvider).signOut();
+              if (context.mounted) {
+                context.go('/welcome');
+              }
+            },
+            child: _buildSettingsTile(
+              icon: Icons.logout,
+              title: 'Sign Out',
+              iconColor: AppColors.error,
+              titleColor: AppColors.error,
+              showBottomBorder: false,
+              trailing: const SizedBox.shrink(),
+            ),
           ),
         ],
       ),
