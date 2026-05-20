@@ -46,3 +46,6 @@ app.*.map.json
 
 architecture.md
 instructions.md
+
+# Environment variables
+.env
