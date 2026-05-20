@@ -124,11 +124,15 @@ class StatsScreen extends StatelessWidget {
             children: [
               Icon(icon, size: 18, color: AppColors.onSurfaceVariant),
               const SizedBox(width: 8),
-              Text(
-                title.toUpperCase(),
-                style: AppTypography.labelBold.copyWith(
-                  color: AppColors.onSurfaceVariant,
-                  letterSpacing: 1.2,
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  style: AppTypography.labelBold.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    letterSpacing: 1.2,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                 ),
               ),
             ],

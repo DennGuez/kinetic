@@ -5,6 +5,7 @@ import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 import '../../providers/auth_provider.dart';
 import '../widgets/auth_text_field.dart';
+import '../widgets/brand_icons.dart';
 import '../widgets/social_login_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -177,11 +178,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               Expanded(
                                 child: SocialLoginButton(
                                   text: 'GOOGLE',
-                                  icon: Image.network(
-                                    'https://lh3.googleusercontent.com/aida-public/AB6AXuBElQSMofeaKhC02v1m8KrFKG-zQ4vnCvnbEZXqYyI6kQn0fzrUtIYDs0ICS28Shrx3mhgU44GNqbxMIWn0rbtaoDhoWaProraiGakAw9EqfGMyK0e9LOfzNnzl-TcofwKN2MyaHKBnFG8GBDuYZG-R-Gh26hNzzsrgxi1sYFJLF2ZjEn_VjK0bckDAn8ODb95sA6WumWI1l92AcXIYUnB0piXKMoNwGPLJAsvA1fKWqizgyRopmIbPM3WNZi49Ql8PE3LtotEMXLY',
-                                    width: 20,
-                                    height: 20,
-                                  ),
+                                  icon: const GoogleIcon(size: 20),
                                   onPressed: () => ref.read(authServiceProvider).signInWithGoogle(),
                                 ),
                               ),
@@ -189,7 +186,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               Expanded(
                                 child: SocialLoginButton(
                                   text: 'FACEBOOK',
-                                  icon: const Icon(Icons.facebook, color: Colors.blue, size: 20),
+                                  icon: const FacebookIcon(size: 20),
                                   onPressed: () => ref.read(authServiceProvider).signInWithFacebook(),
                                 ),
                               ),
