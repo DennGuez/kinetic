@@ -71,8 +71,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Text(
                         'KINETIC',
                         style: AppTypography.headlineMd.copyWith(
+                          fontFamily: 'Lexend',
                           color: AppColors.primary,
                           fontWeight: FontWeight.w900,
+                          fontSize: 24,
+                          letterSpacing: 2.0,
                         ),
                       ),
                       const SizedBox(width: 48), // Balance the row

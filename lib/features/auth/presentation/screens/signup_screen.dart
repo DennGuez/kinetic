@@ -83,9 +83,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       Text(
                         'KINETIC',
                         style: AppTypography.labelBold.copyWith(
+                          fontFamily: 'Lexend',
                           color: AppColors.primary,
-                          fontSize: 16,
+                          fontSize: 18,
                           fontWeight: FontWeight.w900,
+                          letterSpacing: 1.5,
                         ),
                       ),
                     ],

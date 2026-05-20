@@ -30,24 +30,15 @@ class TopNavBar extends ConsumerWidget implements PreferredSizeWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.fitness_center,
-                    color: AppColors.primaryFixed,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'KINETIC',
-                    style: AppTypography.bodyLg.copyWith(
-                      fontFamily: 'Lexend',
-                      fontWeight: FontWeight.w700,
-                      fontSize: 18,
-                      letterSpacing: -0.02 * 18,
-                      color: AppColors.primaryFixed,
-                    ),
-                  ),
-                ],
+              Text(
+                'KINETIC',
+                style: AppTypography.headlineMd.copyWith(
+                  fontFamily: 'Lexend',
+                  fontWeight: FontWeight.w900,
+                  fontSize: 22,
+                  letterSpacing: 2.0,
+                  color: AppColors.primary,
+                ),
               ),
               Row(
                 children: [
