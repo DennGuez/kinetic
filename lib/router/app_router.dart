@@ -1,25 +1,32 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/providers/supabase_provider.dart';
 import '../features/auth/presentation/pages/welcome_page.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/signup_screen.dart';
-import '../screens/home_screen.dart';
-import '../screens/stats_screen.dart';
-import '../screens/routines_screen.dart';
-import '../screens/settings_screen.dart';
+import '../features/home/presentation/screens/home_screen.dart';
+import '../features/routines/presentation/screens/routines_screen.dart';
+import '../features/settings/presentation/screens/settings_screen.dart';
+import '../features/stats/presentation/screens/stats_screen.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
-  GoRouterRefreshStream(Stream<dynamic> stream) {
-    notifyListeners();
-    _subscription = stream.asBroadcastStream().listen(
-      (dynamic _) => notifyListeners(),
-    );
+  GoRouterRefreshStream({
+    required User? initialUser,
+    required Stream<AuthState> stream,
+  }) : _currentUser = initialUser {
+    _subscription = stream.asBroadcastStream().listen((authState) {
+      _currentUser = authState.session?.user;
+      notifyListeners();
+    });
   }
 
+  User? _currentUser;
   late final StreamSubscription<dynamic> _subscription;
+
+  User? get currentUser => _currentUser;
 
   @override
   void dispose() {
@@ -29,27 +36,31 @@ class GoRouterRefreshStream extends ChangeNotifier {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  final supabase = ref.watch(supabaseProvider);
+  final authStateListenable = GoRouterRefreshStream(
+    initialUser: supabase.auth.currentUser,
+    stream: supabase.auth.onAuthStateChange,
+  );
+
   return GoRouter(
     initialLocation: '/welcome',
-    refreshListenable: GoRouterRefreshStream(
-      Supabase.instance.client.auth.onAuthStateChange,
-    ),
+    refreshListenable: authStateListenable,
     redirect: (context, state) {
-      final user = Supabase.instance.client.auth.currentUser;
-      final isAuthScreen = state.matchedLocation == '/welcome' || 
-                           state.matchedLocation == '/login' || 
-                           state.matchedLocation == '/signup' || 
-                           state.matchedLocation == '/' ||
-                           state.uri.path.startsWith('/login-callback');
-                           
+      final user = authStateListenable.currentUser;
+      final isAuthScreen = state.matchedLocation == '/welcome' ||
+          state.matchedLocation == '/login' ||
+          state.matchedLocation == '/signup' ||
+          state.matchedLocation == '/' ||
+          state.uri.path.startsWith('/login-callback');
+
       if (user != null && isAuthScreen) {
         return '/home';
       }
-      
+
       if (user == null && !isAuthScreen) {
         return '/welcome';
       }
-      
+
       return null;
     },
     routes: [

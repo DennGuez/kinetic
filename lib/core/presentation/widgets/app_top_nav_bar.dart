@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_typography.dart';
-import '../features/auth/providers/auth_provider.dart';
 
-class TopNavBar extends ConsumerWidget implements PreferredSizeWidget {
-  const TopNavBar({super.key});
+import '../../../theme/app_colors.dart';
+import '../../../theme/app_typography.dart';
+import '../../providers/session_provider.dart';
+
+class AppTopNavBar extends ConsumerWidget implements PreferredSizeWidget {
+  const AppTopNavBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -16,17 +17,14 @@ class TopNavBar extends ConsumerWidget implements PreferredSizeWidget {
       decoration: const BoxDecoration(
         color: AppColors.topBarBackground,
         border: Border(
-          bottom: BorderSide(
-            color: Colors.white10,
-            width: 1.0,
-          ),
+          bottom: BorderSide(color: Colors.white10),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SafeArea(
         bottom: false,
         child: SizedBox(
-          height: 64.0, // h-16
+          height: 64,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -36,7 +34,7 @@ class TopNavBar extends ConsumerWidget implements PreferredSizeWidget {
                   fontFamily: 'Lexend',
                   fontWeight: FontWeight.w900,
                   fontSize: 22,
-                  letterSpacing: 2.0,
+                  letterSpacing: 2,
                   color: AppColors.primary,
                 ),
               ),
@@ -66,5 +64,5 @@ class TopNavBar extends ConsumerWidget implements PreferredSizeWidget {
   }
 
   @override
-  Size get preferredSize => const Size.fromHeight(64.0);
+  Size get preferredSize => const Size.fromHeight(64);
 }

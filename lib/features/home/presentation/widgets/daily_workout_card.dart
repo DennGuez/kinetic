@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
-import '../theme/app_typography.dart';
 
-enum DailyCardState { completed, current, pending }
+import '../../../../theme/app_colors.dart';
+import '../../../../theme/app_typography.dart';
+import '../../../workout/presentation/providers/workout_providers.dart';
 
-class DailyCard extends StatefulWidget {
+class DailyWorkoutCard extends StatefulWidget {
   final String dayName;
   final String workoutName;
-  final DailyCardState state;
+  final WeeklyWorkoutCardState state;
 
-  const DailyCard({
+  const DailyWorkoutCard({
     super.key,
     required this.dayName,
     required this.workoutName,
@@ -17,11 +17,12 @@ class DailyCard extends StatefulWidget {
   });
 
   @override
-  State<DailyCard> createState() => _DailyCardState();
+  State<DailyWorkoutCard> createState() => _DailyWorkoutCardState();
 }
 
-class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMixin {
-  late AnimationController _pulseController;
+class _DailyWorkoutCardState extends State<DailyWorkoutCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
 
   @override
   void initState() {
@@ -30,15 +31,16 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
       vsync: this,
       duration: const Duration(seconds: 1),
     );
-    if (widget.state == DailyCardState.current) {
+
+    if (widget.state == WeeklyWorkoutCardState.current) {
       _pulseController.repeat(reverse: true);
     }
   }
 
   @override
-  void didUpdateWidget(DailyCard oldWidget) {
+  void didUpdateWidget(covariant DailyWorkoutCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.state == DailyCardState.current) {
+    if (widget.state == WeeklyWorkoutCardState.current) {
       _pulseController.repeat(reverse: true);
     } else {
       _pulseController.stop();
@@ -54,24 +56,45 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     switch (widget.state) {
-      case DailyCardState.completed:
-        return _buildCompletedCard();
-      case DailyCardState.current:
-        return _buildCurrentCard();
-      case DailyCardState.pending:
-        return _buildPendingCard();
+      case WeeklyWorkoutCardState.completed:
+        return _CompletedDailyWorkoutCard(
+          dayName: widget.dayName,
+          workoutName: widget.workoutName,
+        );
+      case WeeklyWorkoutCardState.current:
+        return _CurrentDailyWorkoutCard(
+          dayName: widget.dayName,
+          workoutName: widget.workoutName,
+          pulseController: _pulseController,
+        );
+      case WeeklyWorkoutCardState.pending:
+        return _PendingDailyWorkoutCard(
+          dayName: widget.dayName,
+          workoutName: widget.workoutName,
+        );
     }
   }
+}
 
-  Widget _buildCompletedCard() {
+class _CompletedDailyWorkoutCard extends StatelessWidget {
+  final String dayName;
+  final String workoutName;
+
+  const _CompletedDailyWorkoutCard({
+    required this.dayName,
+    required this.workoutName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
-      padding: const EdgeInsets.all(20),
       child: Row(
         children: [
           Container(
@@ -92,20 +115,14 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.dayName.toUpperCase(),
+                  dayName.toUpperCase(),
                   style: AppTypography.labelBold.copyWith(
                     color: AppColors.surfaceTint,
-                    letterSpacing: 0.05 * 12,
+                    letterSpacing: 0.6,
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  widget.workoutName,
-                  style: AppTypography.headlineMd.copyWith(
-                    fontSize: 20,
-                    height: 24 / 20,
-                  ),
-                ),
+                Text(workoutName, style: AppTypography.headlineMd),
               ],
             ),
           ),
@@ -113,14 +130,31 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
       ),
     );
   }
+}
 
-  Widget _buildCurrentCard() {
+class _CurrentDailyWorkoutCard extends StatelessWidget {
+  final String dayName;
+  final String workoutName;
+  final AnimationController pulseController;
+
+  const _CurrentDailyWorkoutCard({
+    required this.dayName,
+    required this.workoutName,
+    required this.pulseController,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       constraints: const BoxConstraints(minHeight: 48),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.primaryFixed.withValues(alpha: 0.4), width: 2),
+        border: Border.all(
+          color: AppColors.primaryFixed.withValues(alpha: 0.4),
+          width: 2,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -129,7 +163,6 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
           ),
         ],
       ),
-      padding: const EdgeInsets.all(20),
       child: Row(
         children: [
           Container(
@@ -154,15 +187,18 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
                 Row(
                   children: [
                     Text(
-                      widget.dayName.toUpperCase(),
+                      dayName.toUpperCase(),
                       style: AppTypography.labelBold.copyWith(
                         color: AppColors.primaryFixed,
-                        letterSpacing: 0.05 * 12,
+                        letterSpacing: 0.6,
                       ),
                     ),
                     const SizedBox(width: 8),
                     FadeTransition(
-                      opacity: Tween<double>(begin: 0.4, end: 1.0).animate(_pulseController),
+                      opacity: Tween<double>(
+                        begin: 0.4,
+                        end: 1,
+                      ).animate(pulseController),
                       child: Container(
                         width: 8,
                         height: 8,
@@ -175,13 +211,7 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  widget.workoutName,
-                  style: AppTypography.headlineMd.copyWith(
-                    fontSize: 20,
-                    height: 24 / 20,
-                  ),
-                ),
+                Text(workoutName, style: AppTypography.headlineMd),
               ],
             ),
           ),
@@ -189,18 +219,29 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
       ),
     );
   }
+}
 
-  Widget _buildPendingCard() {
+class _PendingDailyWorkoutCard extends StatelessWidget {
+  final String dayName;
+  final String workoutName;
+
+  const _PendingDailyWorkoutCard({
+    required this.dayName,
+    required this.workoutName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Opacity(
       opacity: 0.7,
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         ),
-        padding: const EdgeInsets.all(20),
         child: Row(
           children: [
             Container(
@@ -223,20 +264,14 @@ class _DailyCardState extends State<DailyCard> with SingleTickerProviderStateMix
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.dayName.toUpperCase(),
+                    dayName.toUpperCase(),
                     style: AppTypography.labelBold.copyWith(
                       color: AppColors.onSurfaceVariant,
-                      letterSpacing: 0.05 * 12,
+                      letterSpacing: 0.6,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    widget.workoutName,
-                    style: AppTypography.headlineMd.copyWith(
-                      fontSize: 20,
-                      height: 24 / 20,
-                    ),
-                  ),
+                  Text(workoutName, style: AppTypography.headlineMd),
                 ],
               ),
             ),
