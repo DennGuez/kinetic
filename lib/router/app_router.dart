@@ -11,6 +11,8 @@ import '../features/home/presentation/screens/home_screen.dart';
 import '../features/routines/presentation/screens/routines_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/stats/presentation/screens/stats_screen.dart';
+import '../features/workout/presentation/screens/edit_routine_screen.dart';
+import '../features/workout/presentation/screens/workout_detail_screen.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream({
@@ -101,6 +103,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/workout-detail',
+        builder: (context, state) => const WorkoutDetailScreen(),
+      ),
+      GoRoute(
+        path: '/edit-routine',
+        builder: (context, state) => const EditRoutineScreen(),
       ),
     ],
   );

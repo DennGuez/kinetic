@@ -43,6 +43,9 @@ class SettingsScreen extends ConsumerWidget {
                     const _SectionHeader('PREFERENCES'),
                     const _PreferencesSection(),
                     const SizedBox(height: 24),
+                    const _SectionHeader('DATA MANAGEMENT'),
+                    const _DataManagementSection(),
+                    const SizedBox(height: 24),
                     const _SectionHeader('ABOUT'),
                     _AboutSection(
                       onSignOut: () async {
@@ -138,13 +141,17 @@ class _ProfileSection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Authenticated user',
+                  'Pro Member',
                   style: AppTypography.bodySm.copyWith(
                     color: AppColors.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.edit, color: AppColors.primary),
+            onPressed: () {},
           ),
         ],
       ),
@@ -163,20 +170,90 @@ class _PreferencesSection extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
-      child: const Column(
+      child: Column(
         children: [
           _SettingsTile(
             icon: Icons.scale,
             title: 'Weight Units',
-            subtitle: 'UI only for now',
+            trailing: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceTint,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'kg',
+                      style: AppTypography.labelBold.copyWith(
+                        color: AppColors.onPrimary,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      'lb',
+                      style: AppTypography.labelBold.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           _SettingsTile(
             icon: Icons.dark_mode,
             title: 'Appearance',
             subtitle: 'Dark mode enabled',
+            trailing: Switch(
+              value: true,
+              onChanged: (value) {},
+              activeThumbColor: AppColors.primary,
+              activeTrackColor: AppColors.surfaceTint,
+            ),
             showBottomBorder: false,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DataManagementSection extends StatelessWidget {
+  const _DataManagementSection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
+      child: _SettingsTile(
+        icon: Icons.delete_forever,
+        title: 'Reset All Data',
+        subtitle: 'Clear entire workout history',
+        titleColor: AppColors.error,
+        iconColor: AppColors.error,
+        subtitleColor: AppColors.error.withValues(alpha: 0.7),
+        showBottomBorder: false,
       ),
     );
   }
@@ -200,7 +277,18 @@ class _AboutSection extends StatelessWidget {
           const _SettingsTile(
             icon: Icons.info,
             title: 'Version',
-            subtitle: '0.1.0+1',
+            trailing: Text(
+              '2.4.1 (Build 8492)',
+              style: TextStyle(color: AppColors.onSurfaceVariant),
+            ),
+          ),
+          const _SettingsTile(
+            icon: Icons.description,
+            title: 'Terms of Service',
+          ),
+          const _SettingsTile(
+            icon: Icons.privacy_tip,
+            title: 'Privacy Policy',
           ),
           InkWell(
             onTap: onSignOut,
@@ -225,6 +313,8 @@ class _SettingsTile extends StatelessWidget {
   final bool showBottomBorder;
   final Color? titleColor;
   final Color? iconColor;
+  final Color? subtitleColor;
+  final Widget? trailing;
 
   const _SettingsTile({
     required this.icon,
@@ -233,6 +323,8 @@ class _SettingsTile extends StatelessWidget {
     this.showBottomBorder = true,
     this.titleColor,
     this.iconColor,
+    this.subtitleColor,
+    this.trailing,
   });
 
   @override
@@ -266,13 +358,18 @@ class _SettingsTile extends StatelessWidget {
                   Text(
                     subtitle!,
                     style: AppTypography.bodySm.copyWith(
-                      color: AppColors.onSurfaceVariant,
+                      color: subtitleColor ?? AppColors.onSurfaceVariant,
                     ),
                   ),
                 ],
               ],
             ),
           ),
+          trailing ??
+              Icon(
+                Icons.chevron_right,
+                color: AppColors.onSurfaceVariant.withValues(alpha: 0.5),
+              ),
         ],
       ),
     );
