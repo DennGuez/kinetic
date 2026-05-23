@@ -98,7 +98,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/routines',
-        builder: (context, state) => const RoutinesScreen(),
+        builder: (context, state) => const EditRoutineScreen(),
       ),
       GoRoute(
         path: '/settings',
@@ -111,6 +111,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/edit-routine',
         builder: (context, state) => const EditRoutineScreen(),
+      ),
+      GoRoute(
+        path: '/exercise-history',
+        builder: (context, state) => const RoutinesScreen(),
       ),
     ],
   );

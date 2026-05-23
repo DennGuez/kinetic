@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/presentation/widgets/app_bottom_nav_bar.dart';
 import '../../../../core/presentation/widgets/app_top_nav_bar.dart';
@@ -22,7 +23,7 @@ class RoutinesScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildBackButton(),
+                    _buildBackButton(context),
                     const SizedBox(height: 24),
                     Text(
                       'Bench Press History',
@@ -43,16 +44,22 @@ class RoutinesScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBackButton() {
+  Widget _buildBackButton(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.arrow_back, color: AppColors.primary, size: 16),
+        InkWell(
+          onTap: () => context.go('/routines'),
+          child: const Icon(Icons.arrow_back, color: AppColors.primary, size: 16),
+        ),
         const SizedBox(width: 8),
-        Text(
-          'BACK TO EXERCISES',
-          style: AppTypography.labelBold.copyWith(
-            color: AppColors.primary,
-            letterSpacing: 1.5,
+        InkWell(
+          onTap: () => context.go('/routines'),
+          child: Text(
+            'BACK TO EXERCISES',
+            style: AppTypography.labelBold.copyWith(
+              color: AppColors.primary,
+              letterSpacing: 1.5,
+            ),
           ),
         ),
       ],
