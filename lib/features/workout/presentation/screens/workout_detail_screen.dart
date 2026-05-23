@@ -1,120 +1,191 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
+import '../providers/workout_providers.dart';
 
-class WorkoutDetailScreen extends StatelessWidget {
+class WorkoutDetailScreen extends ConsumerWidget {
   const WorkoutDetailScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activeWorkout = ref.watch(activeWorkoutProvider);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              child: Row(
+        child: activeWorkout == null
+            ? _EmptyWorkoutDetail(onBack: () => context.pop())
+            : Column(
                 children: [
-                  IconButton(
-                    onPressed: () => context.pop(),
-                    icon: const Icon(Icons.arrow_back, color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Workout Detail',
-                      style: AppTypography.headlineMd.copyWith(
-                        color: AppColors.onBackground,
-                      ),
-                    ),
-                  ),
-                  Container(
+                  Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                      horizontal: 20,
+                      vertical: 12,
                     ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryFixed.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(9999),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => context.pop(),
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Workout Detail',
+                            style: AppTypography.headlineMd.copyWith(
+                              color: AppColors.onBackground,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryFixed.withValues(
+                              alpha: 0.12,
+                            ),
+                            borderRadius: BorderRadius.circular(9999),
+                          ),
+                          child: Text(
+                            'LIVE',
+                            style: AppTypography.labelBold.copyWith(
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      'LIVE',
-                      style: AppTypography.labelBold.copyWith(
-                        color: AppColors.primary,
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activeWorkout.session.name,
+                            style: AppTypography.displayLg.copyWith(
+                              color: AppColors.onBackground,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Track sets, reps, and weight in real time.',
+                            style: AppTypography.bodySm.copyWith(
+                              color: AppColors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          _WorkoutSummaryCard(state: activeWorkout),
+                          const SizedBox(height: 24),
+                          if (activeWorkout.exercises.isEmpty)
+                            Text(
+                              'No exercises added yet. Start from your routine to populate this session.',
+                              style: AppTypography.bodySm.copyWith(
+                                color: AppColors.onSurfaceVariant,
+                              ),
+                            )
+                          else
+                            for (final sessionExercise
+                                in activeWorkout.exercises) ...[
+                              _ExerciseBlock(
+                                title:
+                                    sessionExercise.exercise?.name ??
+                                    'Exercise',
+                                badge:
+                                    sessionExercise.exercise?.category ??
+                                    'CUSTOM',
+                                sets:
+                                    activeWorkout.sets[sessionExercise.id] ??
+                                    const [],
+                              ),
+                              if (sessionExercise !=
+                                  activeWorkout.exercises.last)
+                                const SizedBox(height: 16),
+                            ],
+                          const SizedBox(height: 24),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                await ref
+                                    .read(activeWorkoutProvider.notifier)
+                                    .completeWorkout();
+                                if (context.mounted) {
+                                  context.pop();
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.primaryFixed,
+                                foregroundColor: AppColors.onPrimaryFixed,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 18,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(Icons.check_circle_outline),
+                              label: Text(
+                                'COMPLETE WORKOUT',
+                                style: AppTypography.labelBold,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+class _EmptyWorkoutDetail extends StatelessWidget {
+  final VoidCallback onBack;
+
+  const _EmptyWorkoutDetail({required this.onBack});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.fitness_center,
+              size: 48,
+              color: AppColors.onSurfaceVariant,
             ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Push Day',
-                      style: AppTypography.displayLg.copyWith(
-                        color: AppColors.onBackground,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Track sets, reps, and weight in real time.',
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    const _WorkoutSummaryCard(),
-                    const SizedBox(height: 24),
-                    const _ExerciseBlock(
-                      title: 'Bench Press',
-                      badge: 'CHEST',
-                      sets: [
-                        'Set 1   85kg × 5',
-                        'Set 2   85kg × 5',
-                        'Set 3   80kg × 8',
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    const _ExerciseBlock(
-                      title: 'Incline Dumbbell Press',
-                      badge: 'UPPER CHEST',
-                      sets: [
-                        'Set 1   30kg × 10',
-                        'Set 2   30kg × 9',
-                        'Set 3   27.5kg × 12',
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {},
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryFixed,
-                          foregroundColor: AppColors.onPrimaryFixed,
-                          padding: const EdgeInsets.symmetric(vertical: 18),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        icon: const Icon(Icons.check_circle_outline),
-                        label: Text(
-                          'COMPLETE WORKOUT',
-                          style: AppTypography.labelBold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            const SizedBox(height: 16),
+            Text(
+              'No active workout found.',
+              style: AppTypography.headlineMd.copyWith(
+                color: AppColors.onBackground,
               ),
             ),
+            const SizedBox(height: 8),
+            Text(
+              'Start a workout from Home to create a local session.',
+              textAlign: TextAlign.center,
+              style: AppTypography.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(onPressed: onBack, child: const Text('Back')),
           ],
         ),
       ),
@@ -123,10 +194,23 @@ class WorkoutDetailScreen extends StatelessWidget {
 }
 
 class _WorkoutSummaryCard extends StatelessWidget {
-  const _WorkoutSummaryCard();
+  final ActiveWorkoutState state;
+
+  const _WorkoutSummaryCard({required this.state});
 
   @override
   Widget build(BuildContext context) {
+    final totalSets = state.sets.values.fold<int>(
+      0,
+      (sum, sets) => sum + sets.length,
+    );
+    final totalVolume = state.sets.values
+        .expand((sets) => sets)
+        .fold<double>(0, (sum, set) => sum + (set.weight * set.reps));
+    final duration = DateTime.now()
+        .difference(state.session.startedAt)
+        .inMinutes;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -135,12 +219,20 @@ class _WorkoutSummaryCard extends StatelessWidget {
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
       child: Row(
-        children: const [
-          _SummaryMetric(label: 'Duration', value: '42m'),
-          SizedBox(width: 16),
-          _SummaryMetric(label: 'Exercises', value: '4'),
-          SizedBox(width: 16),
-          _SummaryMetric(label: 'Volume', value: '5.2k'),
+        children: [
+          _SummaryMetric(label: 'Duration', value: '${duration}m'),
+          const SizedBox(width: 16),
+          _SummaryMetric(
+            label: 'Exercises',
+            value: '${state.exercises.length}',
+          ),
+          const SizedBox(width: 16),
+          _SummaryMetric(
+            label: 'Volume',
+            value: totalVolume == 0 ? '0' : totalVolume.toStringAsFixed(0),
+          ),
+          const SizedBox(width: 16),
+          _SummaryMetric(label: 'Sets', value: '$totalSets'),
         ],
       ),
     );
@@ -179,7 +271,7 @@ class _SummaryMetric extends StatelessWidget {
 class _ExerciseBlock extends StatelessWidget {
   final String title;
   final String badge;
-  final List<String> sets;
+  final List<dynamic> sets;
 
   const _ExerciseBlock({
     required this.title,
@@ -210,13 +302,16 @@ class _ExerciseBlock extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.secondary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(9999),
                 ),
                 child: Text(
-                  badge,
+                  badge.toUpperCase(),
                   style: AppTypography.labelBold.copyWith(
                     color: AppColors.secondary,
                   ),
@@ -224,42 +319,24 @@ class _ExerciseBlock extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          for (final set in sets) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(10),
+          const SizedBox(height: 12),
+          if (sets.isEmpty)
+            Text(
+              'No sets logged yet.',
+              style: AppTypography.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
               ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.radio_button_checked,
-                    color: AppColors.primary,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    set,
-                    style: AppTypography.bodyLg.copyWith(
-                      color: AppColors.onBackground,
-                    ),
-                  ),
-                ],
+            )
+          else
+            for (final set in sets) ...[
+              Text(
+                'Set ${set.sequenceOrder + 1}   ${set.weight}kg × ${set.reps}',
+                style: AppTypography.bodyLg.copyWith(
+                  color: AppColors.onBackground,
+                ),
               ),
-            ),
-            if (set != sets.last) const SizedBox(height: 10),
-          ],
-          const SizedBox(height: 16),
-          TextButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.add, color: AppColors.primary),
-            label: Text(
-              'Add Set',
-              style: AppTypography.bodyLg.copyWith(color: AppColors.primary),
-            ),
-          ),
+              if (set != sets.last) const SizedBox(height: 6),
+            ],
         ],
       ),
     );

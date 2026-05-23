@@ -1,0 +1,190 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+part 'app_database.g.dart';
+
+class SyncStatuses {
+  static const synced = 'synced';
+  static const pendingCreate = 'pending_create';
+  static const pendingUpdate = 'pending_update';
+  static const pendingDelete = 'pending_delete';
+  static const conflict = 'conflict';
+}
+
+LazyDatabase _openConnection() {
+  return LazyDatabase(() async {
+    final documentsDirectory = await getApplicationDocumentsDirectory();
+    final file = File(p.join(documentsDirectory.path, 'kinetic.sqlite'));
+    return NativeDatabase.createInBackground(file);
+  });
+}
+
+class ProfilesLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get displayName => text().nullable()();
+  TextColumn get avatarUrl => text().nullable()();
+  TextColumn get weightUnit => text().withDefault(const Constant('kg'))();
+  TextColumn get membershipLabel =>
+      text().withDefault(const Constant('Pro Member'))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.synced))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ExercisesLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get createdBy => text().nullable()();
+  TextColumn get name => text()();
+  TextColumn get category => text().withDefault(const Constant('General'))();
+  TextColumn get description => text().nullable()();
+  BoolColumn get isSystem => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.synced))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class RoutinesLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get title => text().withDefault(const Constant('My Routine'))();
+  BoolColumn get isActive => boolean().withDefault(const Constant(true))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.pendingCreate))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class RoutineDaysLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get routineId => text().references(RoutinesLocal, #id)();
+  TextColumn get title => text()();
+  IntColumn get sequenceOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.pendingCreate))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class RoutineDayExercisesLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get routineDayId => text().references(RoutineDaysLocal, #id)();
+  TextColumn get exerciseId =>
+      text().nullable().references(ExercisesLocal, #id)();
+  TextColumn get exerciseName => text()();
+  IntColumn get targetSets => integer().withDefault(const Constant(0))();
+  TextColumn get targetReps => text().withDefault(const Constant(''))();
+  RealColumn get targetWeightKg => real().nullable()();
+  IntColumn get restSeconds => integer().nullable()();
+  IntColumn get sequenceOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.pendingCreate))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class WorkoutSessionsLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get userId => text()();
+  TextColumn get name => text()();
+  TextColumn get routineDayId => text().nullable()();
+  DateTimeColumn get startedAt => dateTime()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  TextColumn get notes => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.pendingCreate))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class WorkoutSessionExercisesLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get sessionId => text().references(WorkoutSessionsLocal, #id)();
+  TextColumn get exerciseId =>
+      text().nullable().references(ExercisesLocal, #id)();
+  TextColumn get exerciseName => text()();
+  TextColumn get notes => text().nullable()();
+  IntColumn get sequenceOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.pendingCreate))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class WorkoutSetsLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get sessionExerciseId =>
+      text().references(WorkoutSessionExercisesLocal, #id)();
+  RealColumn get weight => real().withDefault(const Constant(0))();
+  IntColumn get reps => integer().withDefault(const Constant(0))();
+  BoolColumn get isCompleted => boolean().withDefault(const Constant(false))();
+  IntColumn get sequenceOrder => integer().withDefault(const Constant(0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
+  TextColumn get syncStatus =>
+      text().withDefault(const Constant(SyncStatuses.pendingCreate))();
+  DateTimeColumn get lastSyncedAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(
+  tables: [
+    ProfilesLocal,
+    ExercisesLocal,
+    RoutinesLocal,
+    RoutineDaysLocal,
+    RoutineDayExercisesLocal,
+    WorkoutSessionsLocal,
+    WorkoutSessionExercisesLocal,
+    WorkoutSetsLocal,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase() : super(_openConnection());
+
+  @override
+  int get schemaVersion => 1;
+}

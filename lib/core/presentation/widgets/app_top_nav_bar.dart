@@ -1,24 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../features/profile/presentation/providers/profile_providers.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_typography.dart';
-import '../../providers/session_provider.dart';
 
 class AppTopNavBar extends ConsumerWidget implements PreferredSizeWidget {
   const AppTopNavBar({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
-    final avatarUrl = user?.userMetadata?['avatar_url'] as String?;
+    final profileAsync = ref.watch(currentProfileProvider);
+    final avatarUrl = profileAsync.asData?.value?.avatarUrl;
 
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.topBarBackground,
-        border: Border(
-          bottom: BorderSide(color: Colors.white10),
-        ),
+        border: Border(bottom: BorderSide(color: Colors.white10)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: SafeArea(

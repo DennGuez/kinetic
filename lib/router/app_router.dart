@@ -37,6 +37,65 @@ class GoRouterRefreshStream extends ChangeNotifier {
   }
 }
 
+CustomTransitionPage<void> _buildFadePage({
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 180),
+    reverseTransitionDuration: const Duration(milliseconds: 140),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+
+      return FadeTransition(
+        opacity: curved,
+        child: child,
+      );
+    },
+  );
+}
+
+CustomTransitionPage<void> _buildDetailPage({
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 240),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final fade = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      final slide = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+
+      return FadeTransition(
+        opacity: fade,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.03, 0),
+            end: Offset.zero,
+          ).animate(slide),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final supabase = ref.watch(supabaseProvider);
   final authStateListenable = GoRouterRefreshStream(
@@ -68,53 +127,89 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/login-callback',
-        builder: (context, state) => const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
         ),
       ),
       GoRoute(
         path: '/',
-        builder: (context, state) => const WelcomePage(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const WelcomePage(),
+        ),
       ),
       GoRoute(
         path: '/welcome',
-        builder: (context, state) => const WelcomePage(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const WelcomePage(),
+        ),
       ),
       GoRoute(
         path: '/login',
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const LoginScreen(),
+        ),
       ),
       GoRoute(
         path: '/signup',
-        builder: (context, state) => const SignUpScreen(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const SignUpScreen(),
+        ),
       ),
       GoRoute(
         path: '/home',
-        builder: (context, state) => const HomeScreen(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const HomeScreen(),
+        ),
       ),
       GoRoute(
         path: '/stats',
-        builder: (context, state) => const StatsScreen(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const StatsScreen(),
+        ),
       ),
       GoRoute(
         path: '/routines',
-        builder: (context, state) => const EditRoutineScreen(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const EditRoutineScreen(),
+        ),
       ),
       GoRoute(
         path: '/settings',
-        builder: (context, state) => const SettingsScreen(),
+        pageBuilder: (context, state) => _buildFadePage(
+          state: state,
+          child: const SettingsScreen(),
+        ),
       ),
       GoRoute(
         path: '/workout-detail',
-        builder: (context, state) => const WorkoutDetailScreen(),
+        pageBuilder: (context, state) => _buildDetailPage(
+          state: state,
+          child: const WorkoutDetailScreen(),
+        ),
       ),
       GoRoute(
         path: '/edit-routine',
-        builder: (context, state) => const EditRoutineScreen(),
+        pageBuilder: (context, state) => _buildDetailPage(
+          state: state,
+          child: const EditRoutineScreen(),
+        ),
       ),
       GoRoute(
         path: '/exercise-history',
-        builder: (context, state) => const RoutinesScreen(),
+        pageBuilder: (context, state) => _buildDetailPage(
+          state: state,
+          child: const RoutinesScreen(),
+        ),
       ),
     ],
   );

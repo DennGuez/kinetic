@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
+import '../../../workout/presentation/providers/workout_providers.dart';
+import '../../../workout/domain/value_objects/workout_stats.dart';
 
-class StatsScreen extends StatelessWidget {
+class StatsScreen extends ConsumerWidget {
   const StatsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final statsAsync = ref.watch(workoutStatsProvider);
+
     return AppTabScreenShell(
       currentIndex: 1,
       child: Column(
@@ -16,7 +21,16 @@ class StatsScreen extends StatelessWidget {
         children: [
           _buildHeader(),
           const SizedBox(height: 32),
-          _buildBentoGrid(),
+          statsAsync.when(
+            data: _buildBentoGrid,
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+            error: (error, stackTrace) => Text(
+              'Error loading stats: $error',
+              style: AppTypography.bodySm.copyWith(color: AppColors.error),
+            ),
+          ),
           const SizedBox(height: 32),
           _buildConsistencyChart(),
           const SizedBox(height: 32),
@@ -53,7 +67,7 @@ class StatsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBentoGrid() {
+  Widget _buildBentoGrid(WorkoutStats stats) {
     return Column(
       children: [
         Row(
@@ -62,8 +76,8 @@ class StatsScreen extends StatelessWidget {
               child: _buildBentoCard(
                 icon: Icons.calendar_month,
                 title: 'Total Workouts',
-                value: '142',
-                subtitle: '+4',
+                value: '${stats.totalWorkouts}',
+                subtitle: 'logged',
               ),
             ),
             const SizedBox(width: 16),
@@ -71,7 +85,7 @@ class StatsScreen extends StatelessWidget {
               child: _buildBentoCard(
                 icon: Icons.local_fire_department,
                 title: 'Streak',
-                value: '12',
+                value: '${stats.currentStreak}',
                 subtitle: 'days',
               ),
             ),
@@ -80,9 +94,9 @@ class StatsScreen extends StatelessWidget {
         const SizedBox(height: 16),
         _buildBentoCard(
           icon: Icons.fitness_center,
-          title: 'Total Volume',
-          value: '2.4m',
-          subtitle: 'lbs moved',
+          title: 'This Week',
+          value: '${stats.completedThisWeek}',
+          subtitle: 'sessions',
           isLarge: true,
         ),
       ],

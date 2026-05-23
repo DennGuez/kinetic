@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../core/providers/session_provider.dart';
+import '../../../profile/presentation/providers/profile_providers.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 
@@ -12,12 +13,10 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
-    final avatarUrl = user?.userMetadata?['avatar_url'] as String?;
-    final name =
-        user?.userMetadata?['full_name'] as String? ??
-        user?.email ??
-        'Guest User';
+    final profile = ref.watch(currentProfileProvider).asData?.value;
+    final avatarUrl = profile?.avatarUrl;
+    final name = profile?.resolvedName ?? 'Guest User';
+    final membershipLabel = profile?.membershipLabel ?? 'Pro Member';
 
     return AppTabScreenShell(
       currentIndex: 3,
@@ -32,7 +31,11 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 32),
           const _SectionHeader('PROFILE'),
-          _ProfileSection(avatarUrl: avatarUrl, name: name),
+          _ProfileSection(
+            avatarUrl: avatarUrl,
+            name: name,
+            membershipLabel: membershipLabel,
+          ),
           const SizedBox(height: 24),
           const _SectionHeader('PREFERENCES'),
           const _PreferencesSection(),
@@ -78,8 +81,13 @@ class _SectionHeader extends StatelessWidget {
 class _ProfileSection extends StatelessWidget {
   final String? avatarUrl;
   final String name;
+  final String membershipLabel;
 
-  const _ProfileSection({required this.avatarUrl, required this.name});
+  const _ProfileSection({
+    required this.avatarUrl,
+    required this.name,
+    required this.membershipLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +134,7 @@ class _ProfileSection extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Pro Member',
+                  membershipLabel,
                   style: AppTypography.bodySm.copyWith(
                     color: AppColors.onSurfaceVariant,
                   ),

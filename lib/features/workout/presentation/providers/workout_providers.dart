@@ -1,50 +1,33 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/database_provider.dart';
 import '../../../../core/providers/supabase_provider.dart';
-import '../../data/datasources/workout_remote_data_source.dart';
-import '../../data/repositories/supabase_workout_repository.dart';
+import '../../data/repositories/offline_first_workout_repository.dart';
+import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
 import '../../domain/entities/session_exercise.dart';
 import '../../domain/entities/workout_session.dart';
 import '../../domain/entities/workout_set.dart';
-import '../../domain/repositories/workout_repository.dart';
 import '../../domain/value_objects/workout_stats.dart';
+import 'package:uuid/uuid.dart';
 
-final workoutRemoteDataSourceProvider = Provider<WorkoutRemoteDataSource>((ref) {
+final workoutRepositoryProvider = Provider<OfflineFirstWorkoutRepository>((
+  ref,
+) {
+  final database = ref.watch(appDatabaseProvider);
   final supabase = ref.watch(supabaseProvider);
-  return WorkoutRemoteDataSource(supabase);
+  return OfflineFirstWorkoutRepository(database, supabase, const Uuid());
 });
 
-final workoutRepositoryProvider = Provider<WorkoutRepository>((ref) {
-  final remoteDataSource = ref.watch(workoutRemoteDataSourceProvider);
-  return SupabaseWorkoutRepository(remoteDataSource);
+final exercisesProvider = StreamProvider<List<Exercise>>((ref) {
+  final repository = ref.watch(workoutRepositoryProvider);
+  return repository.watchExercises();
 });
 
-final exercisesProvider =
-    AsyncNotifierProvider<ExercisesNotifier, List<Exercise>>(
-      ExercisesNotifier.new,
-    );
-
-class ExercisesNotifier extends AsyncNotifier<List<Exercise>> {
-  @override
-  Future<List<Exercise>> build() async {
-    final repository = ref.watch(workoutRepositoryProvider);
-    return repository.getExercises();
-  }
-}
-
-final workoutSessionsProvider =
-    AsyncNotifierProvider<WorkoutSessionsNotifier, List<WorkoutSession>>(
-      WorkoutSessionsNotifier.new,
-    );
-
-class WorkoutSessionsNotifier extends AsyncNotifier<List<WorkoutSession>> {
-  @override
-  Future<List<WorkoutSession>> build() async {
-    final repository = ref.watch(workoutRepositoryProvider);
-    return repository.getWorkoutSessions();
-  }
-}
+final workoutSessionsProvider = StreamProvider<List<WorkoutSession>>((ref) {
+  final repository = ref.watch(workoutRepositoryProvider);
+  return repository.watchWorkoutSessions();
+});
 
 final workoutStatsProvider = Provider<AsyncValue<WorkoutStats>>((ref) {
   final sessions = ref.watch(workoutSessionsProvider);
@@ -75,23 +58,22 @@ List<WeeklyWorkoutCardViewModel> _buildWeeklyWorkoutCards(
 
   return List.generate(7, (index) {
     final dayDate = monday.add(Duration(days: index));
-    final sessionForDay = sessions.cast<WorkoutSession?>().firstWhere(
-      (session) {
-        if (session?.completedAt == null) {
-          return false;
-        }
+    final sessionForDay = sessions.cast<WorkoutSession?>().firstWhere((
+      session,
+    ) {
+      if (session?.completedAt == null) {
+        return false;
+      }
 
-        final completedAt = session!.completedAt!;
-        final completedDate = DateTime(
-          completedAt.year,
-          completedAt.month,
-          completedAt.day,
-        );
+      final completedAt = session!.completedAt!;
+      final completedDate = DateTime(
+        completedAt.year,
+        completedAt.month,
+        completedAt.day,
+      );
 
-        return completedDate.isAtSameMomentAs(dayDate);
-      },
-      orElse: () => null,
-    );
+      return completedDate.isAtSameMomentAs(dayDate);
+    }, orElse: () => null);
 
     if (sessionForDay != null) {
       return WeeklyWorkoutCardViewModel(
@@ -147,17 +129,48 @@ final activeWorkoutProvider =
     );
 
 class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
-  WorkoutRepository get _repository => ref.read(workoutRepositoryProvider);
+  OfflineFirstWorkoutRepository get _repository =>
+      ref.read(workoutRepositoryProvider);
 
   @override
   ActiveWorkoutState? build() {
-    return null;
+    ref.listen<AsyncValue<ActiveWorkoutSnapshot?>>(
+      activeWorkoutSnapshotProvider,
+      (_, next) {
+        next.whenData((snapshot) {
+          if (snapshot == null) {
+            state = null;
+            return;
+          }
+
+          state = ActiveWorkoutState(
+            session: snapshot.session,
+            exercises: snapshot.exercises,
+            sets: snapshot.sets,
+          );
+        });
+      },
+    );
+
+    final snapshot = ref.read(activeWorkoutSnapshotProvider).asData?.value;
+    if (snapshot == null) {
+      return null;
+    }
+
+    return ActiveWorkoutState(
+      session: snapshot.session,
+      exercises: snapshot.exercises,
+      sets: snapshot.sets,
+    );
   }
 
   Future<void> startWorkout({String name = 'Entrenamiento'}) async {
     final session = await _repository.startSession(name: name);
-    state = ActiveWorkoutState(session: session, exercises: const [], sets: const {});
-    ref.invalidate(workoutSessionsProvider);
+    state = ActiveWorkoutState(
+      session: session,
+      exercises: const [],
+      sets: const {},
+    );
   }
 
   Future<void> cancelWorkout() async {
@@ -168,7 +181,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
 
     await _repository.deleteSession(current.session.id);
     state = null;
-    ref.invalidate(workoutSessionsProvider);
   }
 
   Future<void> completeWorkout({String? notes}) async {
@@ -179,7 +191,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
 
     await _repository.completeSession(current.session.id, notes: notes);
     state = null;
-    ref.invalidate(workoutSessionsProvider);
   }
 
   Future<void> addExercise(String exerciseId) async {
@@ -217,8 +228,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
     );
 
     final updatedSets = Map<String, List<WorkoutSet>>.from(current.sets)
-      ..[sessionExerciseId] =
-          (List<WorkoutSet>.from(currentSets)..add(newSet));
+      ..[sessionExerciseId] = (List<WorkoutSet>.from(currentSets)..add(newSet));
 
     state = current.copyWith(sets: updatedSets);
   }
@@ -297,6 +307,13 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
     );
   }
 }
+
+final activeWorkoutSnapshotProvider = StreamProvider<ActiveWorkoutSnapshot?>((
+  ref,
+) {
+  final repository = ref.watch(workoutRepositoryProvider);
+  return repository.watchActiveWorkout();
+});
 
 enum WeeklyWorkoutCardState { completed, current, pending }
 
