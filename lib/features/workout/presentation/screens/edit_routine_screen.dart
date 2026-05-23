@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/presentation/widgets/app_bottom_nav_bar.dart';
+import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 
@@ -57,85 +57,68 @@ class _EditRoutineScreenState extends State<EditRoutineScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _RoutineTopBar(
-              onNotificationTap: () {},
+    return AppTabScreenShell(
+      currentIndex: 2,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'My Routine',
+            style: AppTypography.displayLg.copyWith(color: AppColors.onSurface),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Customize your elite training schedule.',
+            style: AppTypography.bodySm.copyWith(
+              color: AppColors.onSurfaceVariant,
             ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'My Routine',
-                      style: AppTypography.displayLg.copyWith(
-                        color: AppColors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Customize your elite training schedule.',
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _SearchBar(controller: _searchController),
-                    const SizedBox(height: 24),
-                    for (var dayIndex = 0; dayIndex < _days.length; dayIndex++) ...[
-                      _RoutineDayCard(
-                        day: _days[dayIndex],
-                        onEditDay: () => _editDay(dayIndex),
-                        onDeleteDay: () => _deleteDay(dayIndex),
-                        onAddExercise: () => _addExercise(dayIndex),
-                        onEditExercise: (exerciseIndex) {
-                          _editExercise(dayIndex, exerciseIndex);
-                        },
-                        onRemoveExercise: (exerciseIndex) {
-                          _removeExercise(dayIndex, exerciseIndex);
-                        },
-                        onOpenExercise: (exerciseIndex) {
-                          context.push('/exercise-history');
-                        },
-                      ),
-                      if (dayIndex < _days.length - 1) const SizedBox(height: 16),
-                    ],
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        onPressed: _addDay,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryFixed,
-                          foregroundColor: AppColors.onPrimaryFixed,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          elevation: 4,
-                        ),
-                        icon: const Icon(Icons.add_circle_outline),
-                        label: Text(
-                          'ADD NEW DAY',
-                          style: AppTypography.labelBold.copyWith(
-                            color: AppColors.onPrimaryFixed,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+          ),
+          const SizedBox(height: 24),
+          _SearchBar(controller: _searchController),
+          const SizedBox(height: 24),
+          for (var dayIndex = 0; dayIndex < _days.length; dayIndex++) ...[
+            _RoutineDayCard(
+              day: _days[dayIndex],
+              onEditDay: () => _editDay(dayIndex),
+              onDeleteDay: () => _deleteDay(dayIndex),
+              onAddExercise: () => _addExercise(dayIndex),
+              onEditExercise: (exerciseIndex) {
+                _editExercise(dayIndex, exerciseIndex);
+              },
+              onRemoveExercise: (exerciseIndex) {
+                _removeExercise(dayIndex, exerciseIndex);
+              },
+              onOpenExercise: (exerciseIndex) {
+                context.push('/exercise-history');
+              },
+            ),
+            if (dayIndex < _days.length - 1) const SizedBox(height: 16),
+          ],
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            height: 56,
+            child: ElevatedButton.icon(
+              onPressed: _addDay,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryFixed,
+                foregroundColor: AppColors.onPrimaryFixed,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                elevation: 4,
+              ),
+              icon: const Icon(Icons.add_circle_outline),
+              label: Text(
+                'ADD NEW DAY',
+                style: AppTypography.labelBold.copyWith(
+                  color: AppColors.onPrimaryFixed,
                 ),
               ),
             ),
-            const AppBottomNavBar(currentIndex: 2),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -325,171 +308,171 @@ class _EditRoutineScreenState extends State<EditRoutineScreen> {
     );
 
     final saved = await showDialog<bool>(
-          context: context,
-          builder: (context) {
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 520),
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.outlineVariant),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 32,
-                      offset: Offset(0, 12),
-                    ),
-                  ],
+      context: context,
+      builder: (context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 520),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.outlineVariant),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 32,
+                  offset: Offset(0, 12),
                 ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ],
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.headlineMd.copyWith(
+                      color: AppColors.onBackground,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Dial in the exact prescription for this movement.',
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Exercise',
+                    style: AppTypography.labelBold.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: nameController,
+                    style: AppTypography.bodyLg.copyWith(
+                      color: AppColors.onBackground,
+                    ),
+                    decoration: _fieldDecoration(
+                      label: 'Exercise name',
+                      hint: 'Barbell Bench Press',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Prescription',
+                    style: AppTypography.labelBold.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
                     children: [
-                      Text(
-                        title,
-                        style: AppTypography.headlineMd.copyWith(
-                          color: AppColors.onBackground,
+                      Expanded(
+                        child: TextField(
+                          controller: setsController,
+                          keyboardType: TextInputType.number,
+                          style: AppTypography.bodyLg.copyWith(
+                            color: AppColors.onBackground,
+                          ),
+                          decoration: _fieldDecoration(
+                            label: 'Sets',
+                            hint: '4',
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Dial in the exact prescription for this movement.',
-                        style: AppTypography.bodySm.copyWith(
-                          color: AppColors.onSurfaceVariant,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: repsController,
+                          style: AppTypography.bodyLg.copyWith(
+                            color: AppColors.onBackground,
+                          ),
+                          decoration: _fieldDecoration(
+                            label: 'Reps',
+                            hint: '8-10',
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Exercise',
-                        style: AppTypography.labelBold.copyWith(
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: nameController,
-                        style: AppTypography.bodyLg.copyWith(
-                          color: AppColors.onBackground,
-                        ),
-                        decoration: _fieldDecoration(
-                          label: 'Exercise name',
-                          hint: 'Barbell Bench Press',
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Prescription',
-                        style: AppTypography.labelBold.copyWith(
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: setsController,
-                              keyboardType: TextInputType.number,
-                              style: AppTypography.bodyLg.copyWith(
-                                color: AppColors.onBackground,
-                              ),
-                              decoration: _fieldDecoration(
-                                label: 'Sets',
-                                hint: '4',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: repsController,
-                              style: AppTypography.bodyLg.copyWith(
-                                color: AppColors.onBackground,
-                              ),
-                              decoration: _fieldDecoration(
-                                label: 'Reps',
-                                hint: '8-10',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: weightController,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              style: AppTypography.bodyLg.copyWith(
-                                color: AppColors.onBackground,
-                              ),
-                              decoration: _fieldDecoration(
-                                label: 'Weight (kg)',
-                                hint: '85',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: restController,
-                              keyboardType: TextInputType.number,
-                              style: AppTypography.bodyLg.copyWith(
-                                color: AppColors.onBackground,
-                              ),
-                              decoration: _fieldDecoration(
-                                label: 'Rest (sec)',
-                                hint: '90',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => Navigator.of(context).pop(false),
-                              style: _secondaryButtonStyle(),
-                              child: Text(
-                                'Cancel',
-                                style: AppTypography.labelBold.copyWith(
-                                  color: AppColors.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () => Navigator.of(context).pop(true),
-                              style: _primaryButtonStyle(),
-                              child: Text(
-                                'Save',
-                                style: AppTypography.labelBold.copyWith(
-                                  color: AppColors.onPrimaryFixed,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: weightController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          style: AppTypography.bodyLg.copyWith(
+                            color: AppColors.onBackground,
+                          ),
+                          decoration: _fieldDecoration(
+                            label: 'Weight (kg)',
+                            hint: '85',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: restController,
+                          keyboardType: TextInputType.number,
+                          style: AppTypography.bodyLg.copyWith(
+                            color: AppColors.onBackground,
+                          ),
+                          decoration: _fieldDecoration(
+                            label: 'Rest (sec)',
+                            hint: '90',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(context).pop(false),
+                          style: _secondaryButtonStyle(),
+                          child: Text(
+                            'Cancel',
+                            style: AppTypography.labelBold.copyWith(
+                              color: AppColors.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          style: _primaryButtonStyle(),
+                          child: Text(
+                            'Save',
+                            style: AppTypography.labelBold.copyWith(
+                              color: AppColors.onPrimaryFixed,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         );
+      },
+    );
 
     if (saved != true) {
       return null;
@@ -518,10 +501,7 @@ class _EditRoutineScreenState extends State<EditRoutineScreen> {
     );
   }
 
-  InputDecoration _fieldDecoration({
-    required String label,
-    String? hint,
-  }) {
+  InputDecoration _fieldDecoration({required String label, String? hint}) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
@@ -542,9 +522,7 @@ class _EditRoutineScreenState extends State<EditRoutineScreen> {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: AppColors.primaryFixed, width: 1.5),
       ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
     );
   }
 
@@ -553,9 +531,7 @@ class _EditRoutineScreenState extends State<EditRoutineScreen> {
       backgroundColor: AppColors.primaryFixed,
       foregroundColor: AppColors.onPrimaryFixed,
       minimumSize: const Size.fromHeight(52),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: 0,
     );
   }
@@ -566,55 +542,7 @@ class _EditRoutineScreenState extends State<EditRoutineScreen> {
       minimumSize: const Size.fromHeight(52),
       side: const BorderSide(color: AppColors.outlineVariant),
       backgroundColor: AppColors.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-    );
-  }
-}
-
-class _RoutineTopBar extends StatelessWidget {
-  final VoidCallback onNotificationTap;
-
-  const _RoutineTopBar({
-    required this.onNotificationTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: const BoxDecoration(
-        color: Color(0xFF080808),
-        border: Border(
-          bottom: BorderSide(color: Colors.white10),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.fitness_center, color: Color(0xFFCCFF00)),
-              const SizedBox(width: 12),
-              Text(
-                'KINETIC',
-                style: AppTypography.headlineMd.copyWith(
-                  color: const Color(0xFFCCFF00),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 20,
-                  letterSpacing: 2,
-                ),
-              ),
-            ],
-          ),
-          IconButton(
-            onPressed: onNotificationTap,
-            icon: const Icon(Icons.notifications, color: Colors.grey),
-          ),
-        ],
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     );
   }
 }
@@ -622,9 +550,7 @@ class _RoutineTopBar extends StatelessWidget {
 class _SearchBar extends StatelessWidget {
   final TextEditingController controller;
 
-  const _SearchBar({
-    required this.controller,
-  });
+  const _SearchBar({required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -638,7 +564,10 @@ class _SearchBar extends StatelessWidget {
           hintStyle: AppTypography.bodyLg.copyWith(
             color: AppColors.onSurfaceVariant,
           ),
-          prefixIcon: const Icon(Icons.search, color: AppColors.onSurfaceVariant),
+          prefixIcon: const Icon(
+            Icons.search,
+            color: AppColors.onSurfaceVariant,
+          ),
           filled: true,
           fillColor: AppColors.surfaceContainerHighest,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -701,7 +630,10 @@ class _RoutineDayCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.drag_indicator, color: AppColors.onSurfaceVariant),
+                    const Icon(
+                      Icons.drag_indicator,
+                      color: AppColors.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 12),
                     Text(
                       day.title,
@@ -713,7 +645,10 @@ class _RoutineDayCard extends StatelessWidget {
                 ),
                 PopupMenuButton<String>(
                   color: AppColors.surfaceContainerHigh,
-                  icon: const Icon(Icons.more_vert, color: AppColors.onSurfaceVariant),
+                  icon: const Icon(
+                    Icons.more_vert,
+                    color: AppColors.onSurfaceVariant,
+                  ),
                   onSelected: (value) {
                     if (value == 'edit') {
                       onEditDay();
@@ -761,7 +696,11 @@ class _RoutineDayCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              icon: const Icon(Icons.add, color: AppColors.onSurfaceVariant, size: 18),
+              icon: const Icon(
+                Icons.add,
+                color: AppColors.onSurfaceVariant,
+                size: 18,
+              ),
               label: Text(
                 'ADD EXERCISE',
                 style: AppTypography.labelBold.copyWith(
@@ -807,7 +746,10 @@ class _RoutineExerciseTile extends StatelessWidget {
             Expanded(
               child: Row(
                 children: [
-                  const Icon(Icons.drag_indicator, color: AppColors.onSurfaceVariant),
+                  const Icon(
+                    Icons.drag_indicator,
+                    color: AppColors.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -868,15 +810,9 @@ class _RoutineDay {
   final String title;
   final List<_RoutineExercise> exercises;
 
-  _RoutineDay({
-    required this.title,
-    required this.exercises,
-  });
+  _RoutineDay({required this.title, required this.exercises});
 
-  _RoutineDay copyWith({
-    String? title,
-    List<_RoutineExercise>? exercises,
-  }) {
+  _RoutineDay copyWith({String? title, List<_RoutineExercise>? exercises}) {
     return _RoutineDay(
       title: title ?? this.title,
       exercises: exercises ?? this.exercises,

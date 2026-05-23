@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/presentation/widgets/app_bottom_nav_bar.dart';
-import '../../../../core/presentation/widgets/app_top_nav_bar.dart';
+import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../core/providers/session_provider.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
@@ -16,52 +15,41 @@ class SettingsScreen extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     final avatarUrl = user?.userMetadata?['avatar_url'] as String?;
     final name =
-        user?.userMetadata?['full_name'] as String? ?? user?.email ?? 'Guest User';
+        user?.userMetadata?['full_name'] as String? ??
+        user?.email ??
+        'Guest User';
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const AppTopNavBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Settings',
-                      style: AppTypography.displayLg.copyWith(
-                        color: AppColors.onBackground,
-                      ),
-                    ),
-                    const SizedBox(height: 32),
-                    const _SectionHeader('PROFILE'),
-                    _ProfileSection(avatarUrl: avatarUrl, name: name),
-                    const SizedBox(height: 24),
-                    const _SectionHeader('PREFERENCES'),
-                    const _PreferencesSection(),
-                    const SizedBox(height: 24),
-                    const _SectionHeader('DATA MANAGEMENT'),
-                    const _DataManagementSection(),
-                    const SizedBox(height: 24),
-                    const _SectionHeader('ABOUT'),
-                    _AboutSection(
-                      onSignOut: () async {
-                        await ref.read(sessionControllerProvider).signOut();
-                        if (context.mounted) {
-                          context.go('/welcome');
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
+    return AppTabScreenShell(
+      currentIndex: 3,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Settings',
+            style: AppTypography.displayLg.copyWith(
+              color: AppColors.onBackground,
             ),
-            const AppBottomNavBar(currentIndex: 3),
-          ],
-        ),
+          ),
+          const SizedBox(height: 32),
+          const _SectionHeader('PROFILE'),
+          _ProfileSection(avatarUrl: avatarUrl, name: name),
+          const SizedBox(height: 24),
+          const _SectionHeader('PREFERENCES'),
+          const _PreferencesSection(),
+          const SizedBox(height: 24),
+          const _SectionHeader('DATA MANAGEMENT'),
+          const _DataManagementSection(),
+          const SizedBox(height: 24),
+          const _SectionHeader('ABOUT'),
+          _AboutSection(
+            onSignOut: () async {
+              await ref.read(sessionControllerProvider).signOut();
+              if (context.mounted) {
+                context.go('/welcome');
+              }
+            },
+          ),
+        ],
       ),
     );
   }
@@ -91,10 +79,7 @@ class _ProfileSection extends StatelessWidget {
   final String? avatarUrl;
   final String name;
 
-  const _ProfileSection({
-    required this.avatarUrl,
-    required this.name,
-  });
+  const _ProfileSection({required this.avatarUrl, required this.name});
 
   @override
   Widget build(BuildContext context) {
@@ -286,10 +271,7 @@ class _AboutSection extends StatelessWidget {
             icon: Icons.description,
             title: 'Terms of Service',
           ),
-          const _SettingsTile(
-            icon: Icons.privacy_tip,
-            title: 'Privacy Policy',
-          ),
+          const _SettingsTile(icon: Icons.privacy_tip, title: 'Privacy Policy'),
           InkWell(
             onTap: onSignOut,
             child: const _SettingsTile(
@@ -333,9 +315,7 @@ class _SettingsTile extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         border: showBottomBorder
-            ? const Border(
-                bottom: BorderSide(color: Colors.white10),
-              )
+            ? const Border(bottom: BorderSide(color: Colors.white10))
             : null,
       ),
       child: Row(

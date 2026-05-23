@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/presentation/widgets/app_bottom_nav_bar.dart';
-import '../../../../core/presentation/widgets/app_top_nav_bar.dart';
+import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 
@@ -11,35 +10,24 @@ class RoutinesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const AppTopNavBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildBackButton(context),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Bench Press History',
-                      style: AppTypography.displayLg.copyWith(color: AppColors.onBackground),
-                    ),
-                    const SizedBox(height: 32),
-                    _buildProgressSection(),
-                    const SizedBox(height: 32),
-                    _buildSessionsList(),
-                  ],
-                ),
-              ),
+    return AppTabScreenShell(
+      currentIndex: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildBackButton(context),
+          const SizedBox(height: 24),
+          Text(
+            'Bench Press History',
+            style: AppTypography.displayLg.copyWith(
+              color: AppColors.onBackground,
             ),
-            const AppBottomNavBar(currentIndex: 2),
-          ],
-        ),
+          ),
+          const SizedBox(height: 32),
+          _buildProgressSection(),
+          const SizedBox(height: 32),
+          _buildSessionsList(),
+        ],
       ),
     );
   }
@@ -49,7 +37,11 @@ class RoutinesScreen extends StatelessWidget {
       children: [
         InkWell(
           onTap: () => context.go('/routines'),
-          child: const Icon(Icons.arrow_back, color: AppColors.primary, size: 16),
+          child: const Icon(
+            Icons.arrow_back,
+            color: AppColors.primary,
+            size: 16,
+          ),
         ),
         const SizedBox(width: 8),
         InkWell(
@@ -75,7 +67,9 @@ class RoutinesScreen extends StatelessWidget {
           children: [
             Text(
               'Progress',
-              style: AppTypography.headlineMd.copyWith(color: AppColors.onBackground),
+              style: AppTypography.headlineMd.copyWith(
+                color: AppColors.onBackground,
+              ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -86,7 +80,9 @@ class RoutinesScreen extends StatelessWidget {
               ),
               child: Text(
                 '1RM Est: 105kg',
-                style: AppTypography.labelBold.copyWith(color: AppColors.primary),
+                style: AppTypography.labelBold.copyWith(
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ],
@@ -114,19 +110,27 @@ class RoutinesScreen extends StatelessWidget {
                 children: [
                   Text(
                     'Sep 12',
-                    style: AppTypography.labelBold.copyWith(color: AppColors.onSurfaceVariant),
+                    style: AppTypography.labelBold.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
                   Text(
                     'Sep 28',
-                    style: AppTypography.labelBold.copyWith(color: AppColors.onSurfaceVariant),
+                    style: AppTypography.labelBold.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
                   Text(
                     'Oct 10',
-                    style: AppTypography.labelBold.copyWith(color: AppColors.onSurfaceVariant),
+                    style: AppTypography.labelBold.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
                   Text(
                     'Oct 24',
-                    style: AppTypography.labelBold.copyWith(color: AppColors.primary),
+                    style: AppTypography.labelBold.copyWith(
+                      color: AppColors.primary,
+                    ),
                   ),
                 ],
               ),
@@ -143,14 +147,34 @@ class RoutinesScreen extends StatelessWidget {
       children: [
         Text(
           'Past Sessions',
-          style: AppTypography.headlineMd.copyWith(color: AppColors.onBackground),
+          style: AppTypography.headlineMd.copyWith(
+            color: AppColors.onBackground,
+          ),
         ),
         const SizedBox(height: 16),
-        _buildSessionCard('Oct', '24', '3 sets', '85kg x 5, 85kg x 5, 80kg x 8', true),
+        _buildSessionCard(
+          'Oct',
+          '24',
+          '3 sets',
+          '85kg x 5, 85kg x 5, 80kg x 8',
+          true,
+        ),
         const SizedBox(height: 12),
-        _buildSessionCard('Oct', '17', '3 sets', '82.5kg x 6, 82.5kg x 5, 80kg x 6', false),
+        _buildSessionCard(
+          'Oct',
+          '17',
+          '3 sets',
+          '82.5kg x 6, 82.5kg x 5, 80kg x 6',
+          false,
+        ),
         const SizedBox(height: 12),
-        _buildSessionCard('Oct', '10', '4 sets', '80kg x 8, 80kg x 7, 80kg x 6, 75kg x 8', false),
+        _buildSessionCard(
+          'Oct',
+          '10',
+          '4 sets',
+          '80kg x 8, 80kg x 7, 80kg x 6, 75kg x 8',
+          false,
+        ),
         const SizedBox(height: 12),
         Opacity(
           opacity: 0.8,
@@ -207,7 +231,9 @@ class RoutinesScreen extends StatelessWidget {
                   style: AppTypography.statLg.copyWith(
                     color: isLatest
                         ? AppColors.primary
-                        : (isFaded ? AppColors.onSurfaceVariant : AppColors.onBackground),
+                        : (isFaded
+                              ? AppColors.onSurfaceVariant
+                              : AppColors.onBackground),
                     fontSize: 20,
                   ),
                 ),
@@ -222,14 +248,18 @@ class RoutinesScreen extends StatelessWidget {
                 Text(
                   sets,
                   style: AppTypography.bodyLg.copyWith(
-                    color: isFaded ? AppColors.onSurfaceVariant : AppColors.onBackground,
+                    color: isFaded
+                        ? AppColors.onSurfaceVariant
+                        : AppColors.onBackground,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   details,
-                  style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -251,9 +281,24 @@ class _LineChartPainter extends CustomPainter {
 
     final path = Path();
     path.moveTo(0, size.height * 0.9);
-    path.quadraticBezierTo(size.width * 0.1, size.height * 0.8, size.width * 0.2, size.height * 0.75);
-    path.quadraticBezierTo(size.width * 0.4, size.height * 0.55, size.width * 0.6, size.height * 0.5);
-    path.quadraticBezierTo(size.width * 0.8, size.height * 0.3, size.width, size.height * 0.2);
+    path.quadraticBezierTo(
+      size.width * 0.1,
+      size.height * 0.8,
+      size.width * 0.2,
+      size.height * 0.75,
+    );
+    path.quadraticBezierTo(
+      size.width * 0.4,
+      size.height * 0.55,
+      size.width * 0.6,
+      size.height * 0.5,
+    );
+    path.quadraticBezierTo(
+      size.width * 0.8,
+      size.height * 0.3,
+      size.width,
+      size.height * 0.2,
+    );
 
     canvas.drawPath(path, paint);
 

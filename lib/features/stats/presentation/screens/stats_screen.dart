@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/presentation/widgets/app_bottom_nav_bar.dart';
-import '../../../../core/presentation/widgets/app_top_nav_bar.dart';
+import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 
@@ -10,32 +9,19 @@ class StatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const AppTopNavBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(),
-                    const SizedBox(height: 32),
-                    _buildBentoGrid(),
-                    const SizedBox(height: 32),
-                    _buildConsistencyChart(),
-                    const SizedBox(height: 32),
-                    _buildStrengthProgress(),
-                  ],
-                ),
-              ),
-            ),
-            const AppBottomNavBar(currentIndex: 1),
-          ],
-        ),
+    return AppTabScreenShell(
+      currentIndex: 1,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader(),
+          const SizedBox(height: 32),
+          _buildBentoGrid(),
+          const SizedBox(height: 32),
+          _buildConsistencyChart(),
+          const SizedBox(height: 32),
+          _buildStrengthProgress(),
+        ],
       ),
     );
   }
@@ -50,12 +36,16 @@ class StatsScreen extends StatelessWidget {
           children: [
             Text(
               'My Progress',
-              style: AppTypography.displayLg.copyWith(color: AppColors.onBackground),
+              style: AppTypography.displayLg.copyWith(
+                color: AppColors.onBackground,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               'Your dedication over the last 30 days.',
-              style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+              style: AppTypography.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -169,7 +159,9 @@ class StatsScreen extends StatelessWidget {
                 children: [
                   Expanded(child: Container(color: AppColors.surfaceVariant)),
                   Expanded(child: Container(color: AppColors.outlineVariant)),
-                  Expanded(child: Container(color: AppColors.onTertiaryContainer)),
+                  Expanded(
+                    child: Container(color: AppColors.onTertiaryContainer),
+                  ),
                   Expanded(child: Container(color: AppColors.primary)),
                 ],
               ),
@@ -199,12 +191,16 @@ class StatsScreen extends StatelessWidget {
                 children: [
                   Text(
                     'Weekly Consistency',
-                    style: AppTypography.headlineMd.copyWith(color: AppColors.onBackground),
+                    style: AppTypography.headlineMd.copyWith(
+                      color: AppColors.onBackground,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Intensity mapped across your week.',
-                    style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -213,9 +209,15 @@ class StatsScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.1),
+                  ),
                 ),
-                child: const Icon(Icons.more_horiz, color: AppColors.onBackground, size: 20),
+                child: const Icon(
+                  Icons.more_horiz,
+                  color: AppColors.onBackground,
+                  size: 20,
+                ),
               ),
             ],
           ),
@@ -259,10 +261,16 @@ class StatsScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isToday
                       ? AppColors.primary.withValues(alpha: 0.5)
-                      : (isHigh ? AppColors.primary : AppColors.surfaceContainerHighest),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                      : (isHigh
+                            ? AppColors.primary
+                            : AppColors.surfaceContainerHighest),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(6),
+                  ),
                   border: isToday
-                      ? const Border(top: BorderSide(color: AppColors.primary, width: 2))
+                      ? const Border(
+                          top: BorderSide(color: AppColors.primary, width: 2),
+                        )
                       : null,
                 ),
               ),
@@ -272,7 +280,9 @@ class StatsScreen extends StatelessWidget {
           Text(
             label,
             style: AppTypography.labelBold.copyWith(
-              color: (isHigh || isToday) ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: (isHigh || isToday)
+                  ? AppColors.primary
+                  : AppColors.onSurfaceVariant,
             ),
           ),
         ],
@@ -286,14 +296,34 @@ class StatsScreen extends StatelessWidget {
       children: [
         Text(
           'Strength Progress',
-          style: AppTypography.headlineMd.copyWith(color: AppColors.onBackground),
+          style: AppTypography.headlineMd.copyWith(
+            color: AppColors.onBackground,
+          ),
         ),
         const SizedBox(height: 16),
-        _buildStrengthCard('Squat', '315', '+15 lbs', Icons.accessibility_new, true),
+        _buildStrengthCard(
+          'Squat',
+          '315',
+          '+15 lbs',
+          Icons.accessibility_new,
+          true,
+        ),
         const SizedBox(height: 12),
-        _buildStrengthCard('Bench', '225', '+5 lbs', Icons.airline_seat_flat, true),
+        _buildStrengthCard(
+          'Bench',
+          '225',
+          '+5 lbs',
+          Icons.airline_seat_flat,
+          true,
+        ),
         const SizedBox(height: 12),
-        _buildStrengthCard('Deadlift', '405', 'Maintained', Icons.fitness_center, false),
+        _buildStrengthCard(
+          'Deadlift',
+          '405',
+          'Maintained',
+          Icons.fitness_center,
+          false,
+        ),
       ],
     );
   }
@@ -339,7 +369,10 @@ class StatsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: isUp
                           ? AppColors.primary.withValues(alpha: 0.1)
@@ -351,13 +384,17 @@ class StatsScreen extends StatelessWidget {
                         Icon(
                           isUp ? Icons.trending_up : Icons.trending_flat,
                           size: 14,
-                          color: isUp ? AppColors.primary : AppColors.onSurfaceVariant,
+                          color: isUp
+                              ? AppColors.primary
+                              : AppColors.onSurfaceVariant,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           change,
                           style: AppTypography.bodySm.copyWith(
-                            color: isUp ? AppColors.primary : AppColors.onSurfaceVariant,
+                            color: isUp
+                                ? AppColors.primary
+                                : AppColors.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -372,11 +409,15 @@ class StatsScreen extends StatelessWidget {
             children: [
               Text(
                 weight,
-                style: AppTypography.headlineMd.copyWith(color: AppColors.onBackground),
+                style: AppTypography.headlineMd.copyWith(
+                  color: AppColors.onBackground,
+                ),
               ),
               Text(
                 '1RM',
-                style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
