@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../core/providers/session_provider.dart';
+import '../../../../core/providers/sync_provider.dart';
 import '../../../routines/domain/entities/user_routine.dart';
 import '../../../routines/presentation/providers/routine_providers.dart';
 import '../../../../theme/app_colors.dart';
@@ -122,6 +123,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     }
 
     await ref.read(routineRepositoryProvider).addDay(userId, value);
+    await ref.read(syncServiceProvider).syncNow();
   }
 
   Future<void> _editDay(RoutineDayDraft day) async {
@@ -141,10 +143,12 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     }
 
     await ref.read(routineRepositoryProvider).renameDay(day.id, value);
+    await ref.read(syncServiceProvider).syncNow();
   }
 
-  Future<void> _deleteDay(RoutineDayDraft day) {
-    return ref.read(routineRepositoryProvider).deleteDay(day.id);
+  Future<void> _deleteDay(RoutineDayDraft day) async {
+    await ref.read(routineRepositoryProvider).deleteDay(day.id);
+    await ref.read(syncServiceProvider).syncNow();
   }
 
   Future<void> _addExercise(RoutineDayDraft day) async {
@@ -154,6 +158,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     }
 
     await ref.read(routineRepositoryProvider).addExercise(day.id, exercise);
+    await ref.read(syncServiceProvider).syncNow();
   }
 
   Future<void> _editExercise(RoutineExerciseDraft exercise) async {
@@ -168,10 +173,12 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     await ref
         .read(routineRepositoryProvider)
         .updateExercise(exercise.id, updated);
+    await ref.read(syncServiceProvider).syncNow();
   }
 
-  Future<void> _removeExercise(RoutineExerciseDraft exercise) {
-    return ref.read(routineRepositoryProvider).deleteExercise(exercise.id);
+  Future<void> _removeExercise(RoutineExerciseDraft exercise) async {
+    await ref.read(routineRepositoryProvider).deleteExercise(exercise.id);
+    await ref.read(syncServiceProvider).syncNow();
   }
 
   Future<bool> _showTextDialog({

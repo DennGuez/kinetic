@@ -16,7 +16,6 @@ create table if not exists public.exercises (
   name text not null,
   category text not null default 'General',
   description text,
-  is_system boolean not null default false,
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())
 );
@@ -114,14 +113,11 @@ with check ((select auth.uid()) = id);
 
 create policy "exercises_select_global_or_own" on public.exercises
 for select to authenticated
-using (is_system or created_by = (select auth.uid()));
+using (created_by is null or created_by = (select auth.uid()));
 
 create policy "exercises_insert_own" on public.exercises
 for insert to authenticated
-with check (
-  (created_by = (select auth.uid()) and is_system = false)
-  or (created_by is null and is_system = true)
-);
+with check (created_by = (select auth.uid()));
 
 create policy "exercises_update_own" on public.exercises
 for update to authenticated

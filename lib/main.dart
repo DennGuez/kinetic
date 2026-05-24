@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/app_env.dart';
@@ -10,6 +11,7 @@ import 'theme/app_theme.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppEnv.validate();
+  await applyWorkaroundToOpenSqlite3OnOldAndroidVersions();
 
   await Supabase.initialize(
     url: AppEnv.supabaseUrl,
@@ -24,8 +26,17 @@ class KineticApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(appBootstrapProvider);
+    final bootstrap = ref.watch(appBootstrapProvider);
     final router = ref.watch(routerProvider);
+
+    if (bootstrap.isLoading) {
+      return MaterialApp(
+        title: 'Kinetic',
+        theme: AppTheme.darkTheme,
+        debugShowCheckedModeBanner: false,
+        home: const Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
+    }
 
     return MaterialApp.router(
       title: 'Kinetic',

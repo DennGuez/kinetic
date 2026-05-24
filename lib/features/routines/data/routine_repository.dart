@@ -93,6 +93,7 @@ class RoutineRepository {
     final now = DateTime.now();
     final exerciseId = _uuid.v4();
     final existingCount = await _exerciseCountForDay(dayId);
+    final ownerUserId = await _userIdForDay(dayId);
 
     await _database.transaction(() async {
       await _database
@@ -100,6 +101,7 @@ class RoutineRepository {
           .insert(
             ExercisesLocalCompanion.insert(
               id: exerciseId,
+              createdBy: Value(ownerUserId),
               name: input.name,
               category: const Value('Custom'),
               description: const Value(null),
@@ -251,6 +253,16 @@ class RoutineRepository {
     return rows.length;
   }
 
+  Future<String?> _userIdForDay(String dayId) async {
+    final day = await (_database.select(
+      _database.routineDaysLocal,
+    )..where((tbl) => tbl.id.equals(dayId))).getSingle();
+    final routine = await (_database.select(
+      _database.routinesLocal,
+    )..where((tbl) => tbl.id.equals(day.routineId))).getSingle();
+    return routine.userId;
+  }
+
   Future<void> _seedDefaultRoutine(String userId) async {
     final routineId = _uuid.v4();
     final now = DateTime.now();
@@ -332,6 +344,7 @@ class RoutineRepository {
               .insert(
                 ExercisesLocalCompanion.insert(
                   id: exerciseId,
+                  createdBy: Value(userId),
                   name: exercise.name,
                   category: const Value('Custom'),
                   createdAt: now,

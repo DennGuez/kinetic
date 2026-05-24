@@ -19,7 +19,7 @@ LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final file = File(p.join(documentsDirectory.path, 'kinetic.sqlite'));
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase(file);
   });
 }
 

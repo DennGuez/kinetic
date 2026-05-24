@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/database_provider.dart';
 import '../../../../core/providers/supabase_provider.dart';
+import '../../../../core/providers/sync_provider.dart';
 import '../../data/repositories/offline_first_workout_repository.dart';
 import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
@@ -131,6 +132,7 @@ final activeWorkoutProvider =
 class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
   OfflineFirstWorkoutRepository get _repository =>
       ref.read(workoutRepositoryProvider);
+  Future<void> _sync() => ref.read(syncServiceProvider).syncNow();
 
   @override
   ActiveWorkoutState? build() {
@@ -171,6 +173,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       exercises: const [],
       sets: const {},
     );
+    await _sync();
   }
 
   Future<void> cancelWorkout() async {
@@ -181,6 +184,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
 
     await _repository.deleteSession(current.session.id);
     state = null;
+    await _sync();
   }
 
   Future<void> completeWorkout({String? notes}) async {
@@ -191,6 +195,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
 
     await _repository.completeSession(current.session.id, notes: notes);
     state = null;
+    await _sync();
   }
 
   Future<void> addExercise(String exerciseId) async {
@@ -211,6 +216,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       ..[sessionExercise.id] = [];
 
     state = current.copyWith(exercises: updatedExercises, sets: updatedSets);
+    await _sync();
   }
 
   Future<void> addSet(String sessionExerciseId, double weight, int reps) async {
@@ -231,6 +237,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       ..[sessionExerciseId] = (List<WorkoutSet>.from(currentSets)..add(newSet));
 
     state = current.copyWith(sets: updatedSets);
+    await _sync();
   }
 
   Future<void> toggleSetCompleted(
@@ -258,6 +265,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       sets: Map<String, List<WorkoutSet>>.from(current.sets)
         ..[sessionExerciseId] = nextSets,
     );
+    await _sync();
   }
 
   Future<void> updateSetValues(
@@ -288,6 +296,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       sets: Map<String, List<WorkoutSet>>.from(current.sets)
         ..[sessionExerciseId] = nextSets,
     );
+    await _sync();
   }
 
   Future<void> deleteSet(String setId, String sessionExerciseId) async {
@@ -305,6 +314,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       sets: Map<String, List<WorkoutSet>>.from(current.sets)
         ..[sessionExerciseId] = nextSets,
     );
+    await _sync();
   }
 }
 
