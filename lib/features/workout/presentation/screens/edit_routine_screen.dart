@@ -7,6 +7,9 @@ import '../../../../core/providers/session_provider.dart';
 import '../../../../core/providers/sync_provider.dart';
 import '../../../routines/domain/entities/user_routine.dart';
 import '../../../routines/presentation/providers/routine_providers.dart';
+import '../../domain/entities/exercise.dart';
+import '../../domain/exercise_catalog.dart';
+import '../providers/workout_providers.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 
@@ -152,7 +155,10 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
   }
 
   Future<void> _addExercise(RoutineDayDraft day) async {
-    final exercise = await _showExerciseForm(title: 'Add exercise');
+    var catalog = await ref.read(workoutRepositoryProvider).getExercises();
+    catalog = _dedupeExercises(catalog);
+
+    final exercise = await _showLibraryExerciseForm(catalog: catalog);
     if (exercise == null) {
       return;
     }
@@ -274,7 +280,6 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     required String title,
     RoutineExerciseDraft? initial,
   }) async {
-    final nameController = TextEditingController(text: initial?.name ?? '');
     final setsController = TextEditingController(
       text: initial != null ? '${initial.sets}' : '',
     );
@@ -313,37 +318,19 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    initial?.name ?? title,
                     style: AppTypography.headlineMd.copyWith(
                       color: AppColors.onBackground,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Dial in the exact prescription for this movement.',
+                    'Adjust the prescription for this movement.',
                     style: AppTypography.bodySm.copyWith(
                       color: AppColors.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Text(
-                    'Exercise',
-                    style: AppTypography.labelBold.copyWith(
-                      color: AppColors.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: nameController,
-                    style: AppTypography.bodyLg.copyWith(
-                      color: AppColors.onBackground,
-                    ),
-                    decoration: _fieldDecoration(
-                      label: 'Exercise name',
-                      hint: 'Barbell Bench Press',
-                    ),
-                  ),
-                  const SizedBox(height: 16),
                   Text(
                     'Prescription',
                     style: AppTypography.labelBold.copyWith(
@@ -457,14 +444,12 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
       return null;
     }
 
-    final name = nameController.text.trim();
     final sets = int.tryParse(setsController.text.trim());
     final reps = repsController.text.trim();
     final weightKg = double.tryParse(weightController.text.trim());
     final restSeconds = int.tryParse(restController.text.trim());
 
-    if (name.isEmpty ||
-        sets == null ||
+    if (sets == null ||
         reps.isEmpty ||
         weightKg == null ||
         restSeconds == null) {
@@ -472,12 +457,457 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     }
 
     return RoutineExerciseInput(
-      name: name,
+      exerciseId: initial?.exerciseId,
+      name: initial?.name ?? '',
       sets: sets,
       reps: reps,
       weightKg: weightKg,
       restSeconds: restSeconds,
     );
+  }
+
+  Future<RoutineExerciseInput?> _showLibraryExerciseForm({
+    required List<Exercise> catalog,
+  }) async {
+    final user = ref.read(currentUserProvider);
+    final setsController = TextEditingController();
+    final repsController = TextEditingController();
+    final weightController = TextEditingController();
+    final restController = TextEditingController();
+    final categories = systemExerciseCategories;
+    var library = List<Exercise>.from(catalog);
+    var selectedCategory = categories.first;
+    Exercise? selectedExercise = catalog.isNotEmpty ? catalog.first : null;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final filteredCatalog = library
+                .where((exercise) => exercise.category == selectedCategory)
+                .toList();
+
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 520),
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.outlineVariant),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 32,
+                      offset: Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Add exercise',
+                        style: AppTypography.headlineMd.copyWith(
+                          color: AppColors.onBackground,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Choose a movement from your library and set the prescription.',
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Exercise library',
+                        style: AppTypography.labelBold.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final category in categories)
+                            _ExerciseCategoryChip(
+                              label: category,
+                              isSelected: selectedCategory == category,
+                              onTap: () => setModalState(() {
+                                selectedCategory = category;
+                                final visible = library
+                                    .where(
+                                      (exercise) =>
+                                          exercise.category == category,
+                                    )
+                                    .toList();
+                                selectedExercise = visible.isEmpty
+                                    ? null
+                                    : visible.first;
+                              }),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: user == null
+                              ? null
+                              : () async {
+                                  final name = await _showCreateExerciseDialog(
+                                    selectedCategory,
+                                  );
+                                  if (name == null || !mounted) {
+                                    return;
+                                  }
+
+                                  final created = await ref
+                                      .read(routineRepositoryProvider)
+                                      .createExercise(
+                                        userId: user.id,
+                                        name: name,
+                                        category: selectedCategory,
+                                      );
+                                  await ref.read(syncServiceProvider).syncNow();
+
+                                  setModalState(() {
+                                    library = _dedupeExercises([
+                                      ...library,
+                                      created,
+                                    ]);
+                                    selectedExercise = created;
+                                  });
+                                },
+                          icon: const Icon(Icons.add_circle_outline, size: 18),
+                          label: Text(
+                            'Create in $selectedCategory',
+                            style: AppTypography.labelBold.copyWith(
+                              color: AppColors.primaryFixed,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 260),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.outlineVariant),
+                        ),
+                        child: filteredCatalog.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Text(
+                                    'No exercises in $selectedCategory yet. Create one to keep building your library.',
+                                    style: AppTypography.bodySm.copyWith(
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              )
+                            : ListView.separated(
+                                shrinkWrap: true,
+                                itemCount: filteredCatalog.length,
+                                separatorBuilder: (_, _) => Divider(
+                                  height: 1,
+                                  color: AppColors.outlineVariant.withValues(
+                                    alpha: 0.45,
+                                  ),
+                                ),
+                                itemBuilder: (context, index) {
+                                  final exercise = filteredCatalog[index];
+                                  final isSelected =
+                                      selectedExercise?.id == exercise.id;
+                                  return _ExerciseLibraryTile(
+                                    exercise: exercise,
+                                    isSelected: isSelected,
+                                    onTap: () => setModalState(() {
+                                      selectedExercise = exercise;
+                                    }),
+                                  );
+                                },
+                              ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Prescription',
+                        style: AppTypography.labelBold.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: setsController,
+                              keyboardType: TextInputType.number,
+                              style: AppTypography.bodyLg.copyWith(
+                                color: AppColors.onBackground,
+                              ),
+                              decoration: _fieldDecoration(
+                                label: 'Sets',
+                                hint: '4',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: repsController,
+                              style: AppTypography.bodyLg.copyWith(
+                                color: AppColors.onBackground,
+                              ),
+                              decoration: _fieldDecoration(
+                                label: 'Reps',
+                                hint: '8-10',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: weightController,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              style: AppTypography.bodyLg.copyWith(
+                                color: AppColors.onBackground,
+                              ),
+                              decoration: _fieldDecoration(
+                                label: 'Weight (kg)',
+                                hint: '85',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: restController,
+                              keyboardType: TextInputType.number,
+                              style: AppTypography.bodyLg.copyWith(
+                                color: AppColors.onBackground,
+                              ),
+                              decoration: _fieldDecoration(
+                                label: 'Rest (sec)',
+                                hint: '90',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.of(context).pop(false),
+                              style: _secondaryButtonStyle(),
+                              child: Text(
+                                'Cancel',
+                                style: AppTypography.labelBold.copyWith(
+                                  color: AppColors.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: () => Navigator.of(context).pop(true),
+                              style: _primaryButtonStyle(),
+                              child: Text(
+                                'Add',
+                                style: AppTypography.labelBold.copyWith(
+                                  color: AppColors.onPrimaryFixed,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (saved != true || selectedExercise == null) {
+      return null;
+    }
+
+    final exercise = selectedExercise!;
+
+    final sets = int.tryParse(setsController.text.trim());
+    final reps = repsController.text.trim();
+    final weightKg = double.tryParse(weightController.text.trim());
+    final restSeconds = int.tryParse(restController.text.trim());
+
+    if (sets == null ||
+        reps.isEmpty ||
+        weightKg == null ||
+        restSeconds == null) {
+      return null;
+    }
+
+    return RoutineExerciseInput(
+      exerciseId: exercise.id,
+      name: exercise.name,
+      sets: sets,
+      reps: reps,
+      weightKg: weightKg,
+      restSeconds: restSeconds,
+    );
+  }
+
+  Future<String?> _showCreateExerciseDialog(String category) async {
+    final controller = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.outlineVariant),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 32,
+                  offset: Offset(0, 12),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Create $category exercise',
+                  style: AppTypography.headlineMd.copyWith(
+                    color: AppColors.onBackground,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'This exercise will be saved in $category and added to your personal library.',
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  style: AppTypography.bodyLg.copyWith(
+                    color: AppColors.onBackground,
+                  ),
+                  decoration: _fieldDecoration(
+                    label: 'Exercise name',
+                    hint: 'Chest Supported Row',
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(context).pop(false),
+                        style: _secondaryButtonStyle(),
+                        child: Text(
+                          'Cancel',
+                          style: AppTypography.labelBold.copyWith(
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.of(context).pop(true),
+                        style: _primaryButtonStyle(),
+                        child: Text(
+                          'Create',
+                          style: AppTypography.labelBold.copyWith(
+                            color: AppColors.onPrimaryFixed,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (saved != true) {
+      return null;
+    }
+
+    final value = controller.text.trim();
+    if (value.isEmpty) {
+      return null;
+    }
+
+    return value;
+  }
+
+  List<Exercise> _dedupeExercises(List<Exercise> exercises) {
+    final unique = <String, Exercise>{};
+    for (final exercise in exercises) {
+      final category = normalizeExerciseCategory(exercise.category);
+      final key = '${category.toLowerCase()}::${exercise.name.toLowerCase()}';
+      unique.putIfAbsent(
+        key,
+        () => Exercise(
+          id: exercise.id,
+          name: exercise.name,
+          category: category,
+          description: exercise.description,
+          createdBy: exercise.createdBy,
+          createdAt: exercise.createdAt,
+        ),
+      );
+    }
+
+    final values = unique.values.toList()
+      ..sort((a, b) {
+        final categoryCompare = systemExerciseCategories
+            .indexOf(a.category)
+            .compareTo(systemExerciseCategories.indexOf(b.category));
+        if (categoryCompare != 0) {
+          return categoryCompare;
+        }
+        return a.name.compareTo(b.name);
+      });
+    return values;
   }
 
   InputDecoration _fieldDecoration({required String label, String? hint}) {
@@ -522,6 +952,123 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
       side: const BorderSide(color: AppColors.outlineVariant),
       backgroundColor: AppColors.surfaceContainerHigh,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
+}
+
+class _ExerciseCategoryChip extends StatelessWidget {
+  const _ExerciseCategoryChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primaryFixed.withValues(alpha: 0.18)
+              : AppColors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.primaryFixed
+                : AppColors.outlineVariant,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.labelBold.copyWith(
+            color: isSelected
+                ? AppColors.primaryFixed
+                : AppColors.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExerciseLibraryTile extends StatelessWidget {
+  const _ExerciseLibraryTile({
+    required this.exercise,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final Exercise exercise;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primaryFixed.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    exercise.name,
+                    style: AppTypography.bodyLg.copyWith(
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    exercise.category,
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isSelected ? AppColors.primaryFixed : Colors.transparent,
+                border: Border.all(
+                  color: isSelected
+                      ? AppColors.primaryFixed
+                      : AppColors.outlineVariant,
+                ),
+              ),
+              child: isSelected
+                  ? const Icon(
+                      Icons.check,
+                      size: 14,
+                      color: AppColors.onPrimaryFixed,
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

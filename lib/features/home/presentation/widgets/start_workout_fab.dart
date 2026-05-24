@@ -7,17 +7,29 @@ import '../../../../theme/app_typography.dart';
 import '../../../workout/presentation/providers/workout_providers.dart';
 
 class StartWorkoutFab extends ConsumerWidget {
-  const StartWorkoutFab({super.key});
+  const StartWorkoutFab({
+    super.key,
+    this.margin,
+    this.fullWidth = false,
+  });
+
+  final EdgeInsetsGeometry? margin;
+  final bool fullWidth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final activeWorkout = ref.watch(activeWorkoutProvider);
+    final hasActiveWorkout = activeWorkout != null;
+
     return Container(
-      width: double.infinity,
+      width: fullWidth ? double.infinity : null,
       height: 56,
-      margin: const EdgeInsets.symmetric(horizontal: 20),
+      margin: margin,
       child: ElevatedButton(
         onPressed: () async {
-          await ref.read(activeWorkoutProvider.notifier).startWorkout();
+          if (!hasActiveWorkout) {
+            await ref.read(activeWorkoutProvider.notifier).startWorkout();
+          }
           if (context.mounted) {
             context.push('/workout-detail');
           }
@@ -31,14 +43,15 @@ class StartWorkoutFab extends ConsumerWidget {
             side: const BorderSide(color: Colors.white24),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24),
+          minimumSize: Size(fullWidth ? double.infinity : 0, 56),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.play_arrow),
+            Icon(hasActiveWorkout ? Icons.play_circle_fill : Icons.play_arrow),
             const SizedBox(width: 8),
             Text(
-              'START WORKOUT',
+              hasActiveWorkout ? 'RESUME WORKOUT' : 'START WORKOUT',
               style: AppTypography.labelBold.copyWith(letterSpacing: 1.2),
             ),
           ],

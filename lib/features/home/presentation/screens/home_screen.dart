@@ -76,11 +76,14 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
           ),
-          const Positioned(
-            bottom: 20,
-            left: 0,
-            right: 0,
-            child: StartWorkoutFab(),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 100,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: const StartWorkoutFab(),
+            ),
           ),
         ],
       ),
@@ -98,7 +101,9 @@ class _HomeHeader extends StatelessWidget {
       children: [
         Text(
           'Weekly',
-          style: AppTypography.displayLg.copyWith(color: AppColors.onBackground),
+          style: AppTypography.displayLg.copyWith(
+            color: AppColors.onBackground,
+          ),
         ),
         Text(
           'Overview',

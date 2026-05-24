@@ -3,6 +3,8 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/local/app_database.dart';
+import '../../workout/domain/entities/exercise.dart';
+import '../../workout/domain/exercise_catalog.dart';
 import '../domain/entities/user_routine.dart';
 
 class RoutineRepository {
@@ -91,27 +93,13 @@ class RoutineRepository {
 
   Future<void> addExercise(String dayId, RoutineExerciseInput input) async {
     final now = DateTime.now();
-    final exerciseId = _uuid.v4();
     final existingCount = await _exerciseCountForDay(dayId);
-    final ownerUserId = await _userIdForDay(dayId);
+    final exerciseId = input.exerciseId;
+    if (exerciseId == null || exerciseId.isEmpty) {
+      throw ArgumentError('exerciseId is required when adding to a routine');
+    }
 
     await _database.transaction(() async {
-      await _database
-          .into(_database.exercisesLocal)
-          .insert(
-            ExercisesLocalCompanion.insert(
-              id: exerciseId,
-              createdBy: Value(ownerUserId),
-              name: input.name,
-              category: const Value('Custom'),
-              description: const Value(null),
-              isSystem: const Value(false),
-              createdAt: now,
-              updatedAt: now,
-              syncStatus: const Value(SyncStatuses.pendingCreate),
-            ),
-          );
-
       await _database
           .into(_database.routineDayExercisesLocal)
           .insert(
@@ -138,37 +126,68 @@ class RoutineRepository {
     RoutineExerciseInput input,
   ) async {
     final now = DateTime.now();
-    final row = await (_database.select(
+    await (_database.update(
       _database.routineDayExercisesLocal,
-    )..where((tbl) => tbl.id.equals(exerciseRowId))).getSingle();
+    )..where((tbl) => tbl.id.equals(exerciseRowId))).write(
+      RoutineDayExercisesLocalCompanion(
+        targetSets: Value(input.sets),
+        targetReps: Value(input.reps),
+        targetWeightKg: Value(input.weightKg),
+        restSeconds: Value(input.restSeconds),
+        updatedAt: Value(now),
+        syncStatus: const Value(SyncStatuses.pendingUpdate),
+      ),
+    );
+  }
 
-    await _database.transaction(() async {
-      if (row.exerciseId != null) {
-        await (_database.update(
-          _database.exercisesLocal,
-        )..where((tbl) => tbl.id.equals(row.exerciseId!))).write(
-          ExercisesLocalCompanion(
-            name: Value(input.name),
-            updatedAt: Value(now),
-            syncStatus: const Value(SyncStatuses.pendingUpdate),
+  Future<Exercise> createExercise({
+    required String userId,
+    required String name,
+    required String category,
+  }) async {
+    final normalizedName = name.trim();
+    final normalizedCategory = normalizeExerciseCategory(category);
+    final now = DateTime.now();
+
+    final existing =
+        await (_database.select(_database.exercisesLocal)..where(
+              (tbl) =>
+                  tbl.deletedAt.isNull() &
+                  tbl.category.equals(normalizedCategory) &
+                  (tbl.createdBy.isNull() | tbl.createdBy.equals(userId)),
+            ))
+            .get();
+
+    for (final exercise in existing) {
+      if (exercise.name.toLowerCase() == normalizedName.toLowerCase()) {
+        return _mapExercise(exercise);
+      }
+    }
+
+    final exerciseId = _uuid.v4();
+    await _database
+        .into(_database.exercisesLocal)
+        .insert(
+          ExercisesLocalCompanion.insert(
+            id: exerciseId,
+            createdBy: Value(userId),
+            name: normalizedName,
+            category: Value(normalizedCategory),
+            description: const Value(null),
+            isSystem: const Value(false),
+            createdAt: now,
+            updatedAt: now,
+            syncStatus: const Value(SyncStatuses.pendingCreate),
           ),
         );
-      }
 
-      await (_database.update(
-        _database.routineDayExercisesLocal,
-      )..where((tbl) => tbl.id.equals(exerciseRowId))).write(
-        RoutineDayExercisesLocalCompanion(
-          exerciseName: Value(input.name),
-          targetSets: Value(input.sets),
-          targetReps: Value(input.reps),
-          targetWeightKg: Value(input.weightKg),
-          restSeconds: Value(input.restSeconds),
-          updatedAt: Value(now),
-          syncStatus: const Value(SyncStatuses.pendingUpdate),
-        ),
-      );
-    });
+    return Exercise(
+      id: exerciseId,
+      name: normalizedName,
+      category: normalizedCategory,
+      createdBy: userId,
+      createdAt: now,
+    );
   }
 
   Future<void> deleteExercise(String exerciseRowId) async {
@@ -253,16 +272,6 @@ class RoutineRepository {
     return rows.length;
   }
 
-  Future<String?> _userIdForDay(String dayId) async {
-    final day = await (_database.select(
-      _database.routineDaysLocal,
-    )..where((tbl) => tbl.id.equals(dayId))).getSingle();
-    final routine = await (_database.select(
-      _database.routinesLocal,
-    )..where((tbl) => tbl.id.equals(day.routineId))).getSingle();
-    return routine.userId;
-  }
-
   Future<void> _seedDefaultRoutine(String userId) async {
     final routineId = _uuid.v4();
     final now = DateTime.now();
@@ -280,11 +289,28 @@ class RoutineRepository {
             ),
           );
 
+      final benchPressId = await _ensureExerciseReference(
+        userId,
+        name: 'Barbell Bench Press',
+        category: 'Chest',
+      );
+      final inclinePressId = await _ensureExerciseReference(
+        userId,
+        name: 'Incline Dumbbell Press',
+        category: 'Chest',
+      );
+      final deadliftId = await _ensureExerciseReference(
+        userId,
+        name: 'Deadlift',
+        category: 'Back',
+      );
+
       final defaultDays = [
         (
           title: 'Day 1: Push',
-          exercises: const [
+          exercises: [
             RoutineExerciseInput(
+              exerciseId: benchPressId,
               name: 'Barbell Bench Press',
               sets: 4,
               reps: '8-10',
@@ -292,6 +318,7 @@ class RoutineRepository {
               restSeconds: 90,
             ),
             RoutineExerciseInput(
+              exerciseId: inclinePressId,
               name: 'Incline Dumbbell Press',
               sets: 3,
               reps: '10-12',
@@ -302,8 +329,9 @@ class RoutineRepository {
         ),
         (
           title: 'Day 2: Pull',
-          exercises: const [
+          exercises: [
             RoutineExerciseInput(
+              exerciseId: deadliftId,
               name: 'Deadlift',
               sets: 3,
               reps: '5',
@@ -337,21 +365,6 @@ class RoutineRepository {
           exerciseIndex += 1
         ) {
           final exercise = day.exercises[exerciseIndex];
-          final exerciseId = _uuid.v4();
-
-          await _database
-              .into(_database.exercisesLocal)
-              .insert(
-                ExercisesLocalCompanion.insert(
-                  id: exerciseId,
-                  createdBy: Value(userId),
-                  name: exercise.name,
-                  category: const Value('Custom'),
-                  createdAt: now,
-                  updatedAt: now,
-                  syncStatus: const Value(SyncStatuses.pendingCreate),
-                ),
-              );
 
           await _database
               .into(_database.routineDayExercisesLocal)
@@ -359,7 +372,7 @@ class RoutineRepository {
                 RoutineDayExercisesLocalCompanion.insert(
                   id: _uuid.v4(),
                   routineDayId: dayId,
-                  exerciseId: Value(exerciseId),
+                  exerciseId: Value(exercise.exerciseId),
                   exerciseName: exercise.name,
                   targetSets: Value(exercise.sets),
                   targetReps: Value(exercise.reps),
@@ -373,5 +386,44 @@ class RoutineRepository {
         }
       }
     });
+  }
+
+  Future<String> _ensureExerciseReference(
+    String userId, {
+    required String name,
+    required String category,
+  }) async {
+    final normalizedCategory = normalizeExerciseCategory(category);
+    final matches =
+        await (_database.select(_database.exercisesLocal)..where(
+              (tbl) =>
+                  tbl.deletedAt.isNull() &
+                  tbl.category.equals(normalizedCategory) &
+                  (tbl.createdBy.isNull() | tbl.createdBy.equals(userId)),
+            ))
+            .get();
+
+    for (final exercise in matches) {
+      if (exercise.name.toLowerCase() == name.toLowerCase()) {
+        return exercise.id;
+      }
+    }
+
+    return (await createExercise(
+      userId: userId,
+      name: name,
+      category: normalizedCategory,
+    )).id;
+  }
+
+  Exercise _mapExercise(ExercisesLocalData row) {
+    return Exercise(
+      id: row.id,
+      name: row.name,
+      category: normalizeExerciseCategory(row.category),
+      description: row.description,
+      createdBy: row.createdBy,
+      createdAt: row.createdAt,
+    );
   }
 }

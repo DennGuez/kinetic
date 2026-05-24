@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/local/app_database.dart';
+import '../../domain/exercise_catalog.dart';
 import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
 import '../../domain/entities/session_exercise.dart';
@@ -152,22 +153,15 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     }
 
     final now = DateTime.now();
-    final defaultExercises = [
-      ('Barbell Bench Press', 'Chest'),
-      ('Incline Dumbbell Press', 'Chest'),
-      ('Deadlift', 'Back'),
-      ('Squat', 'Legs'),
-      ('Overhead Press', 'Shoulders'),
-    ];
 
     await _database.batch((batch) {
-      for (final (name, category) in defaultExercises) {
+      for (final exercise in defaultExerciseCatalog) {
         batch.insert(
           _database.exercisesLocal,
           ExercisesLocalCompanion.insert(
             id: _uuid.v4(),
-            name: name,
-            category: Value(category),
+            name: exercise.name,
+            category: Value(exercise.category),
             isSystem: const Value(true),
             createdAt: now,
             updatedAt: now,
@@ -382,7 +376,7 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     return Exercise(
       id: row.id,
       name: row.name,
-      category: row.category,
+      category: normalizeExerciseCategory(row.category),
       description: row.description,
       createdBy: row.createdBy,
       createdAt: row.createdAt,

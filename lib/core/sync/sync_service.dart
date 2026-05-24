@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../local/app_database.dart';
+import '../../features/workout/domain/exercise_catalog.dart';
 
 class SyncService {
   SyncService(this._database, this._supabase);
@@ -118,7 +119,9 @@ class SyncService {
               id: row['id'] as String,
               createdBy: Value(createdBy),
               name: row['name'] as String,
-              category: Value((row['category'] as String?) ?? 'General'),
+              category: Value(
+                normalizeExerciseCategory(row['category'] as String?),
+              ),
               description: Value(row['description'] as String?),
               isSystem: Value(createdBy == null),
               createdAt: _parseDate(row['created_at']) ?? DateTime.now(),
@@ -340,16 +343,19 @@ class SyncService {
   Future<void> _pushExercises(String userId) async {
     final rows =
         await (_database.select(_database.exercisesLocal)..where(
-              (tbl) => _isPending(tbl.syncStatus) & tbl.deletedAt.isNull(),
+              (tbl) =>
+                  _isPending(tbl.syncStatus) &
+                  tbl.deletedAt.isNull() &
+                  tbl.createdBy.equals(userId),
             ))
             .get();
 
     for (final row in rows) {
       await _supabase.from('exercises').upsert({
         'id': row.id,
-        'created_by': row.createdBy ?? userId,
+        'created_by': row.createdBy,
         'name': row.name,
-        'category': row.category,
+        'category': normalizeExerciseCategory(row.category),
         'description': row.description,
         'created_at': row.createdAt.toIso8601String(),
         'updated_at': row.updatedAt.toIso8601String(),
@@ -590,7 +596,18 @@ class SyncService {
   }
 
   Future<void> _deleteExercises() async {
-    final rows = await _pendingDeleted(_database.exercisesLocal).get();
+    final userId = _userId;
+    if (userId == null) {
+      return;
+    }
+
+    final rows =
+        await (_database.select(_database.exercisesLocal)..where(
+              (tbl) =>
+                  tbl.syncStatus.equals(SyncStatuses.pendingDelete) &
+                  tbl.createdBy.equals(userId),
+            ))
+            .get();
     for (final row in rows) {
       await _supabase.from('exercises').delete().eq('id', row.id);
       await (_database.delete(

@@ -46,6 +46,7 @@ class UserRoutine {
 }
 
 class RoutineExerciseInput {
+  final String? exerciseId;
   final String name;
   final int sets;
   final String reps;
@@ -53,6 +54,7 @@ class RoutineExerciseInput {
   final int restSeconds;
 
   const RoutineExerciseInput({
+    this.exerciseId,
     required this.name,
     required this.sets,
     required this.reps,
