@@ -6,6 +6,7 @@ import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
 import '../../../../core/providers/session_provider.dart';
 import '../../../../core/providers/sync_provider.dart';
 import '../../../routines/domain/entities/user_routine.dart';
+import '../../../routines/domain/routine_weekdays.dart';
 import '../../../routines/presentation/providers/routine_providers.dart';
 import '../../domain/entities/exercise.dart';
 import '../../domain/exercise_catalog.dart';
@@ -110,30 +111,36 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
   }
 
   Future<void> _addDay(String userId) async {
-    final controller = TextEditingController();
-    final saved = await _showTextDialog(
-      title: 'Add day',
-      label: 'Day title',
-      controller: controller,
-    );
-    if (!saved) {
+    final availableWeekdays = await ref
+        .read(routineRepositoryProvider)
+        .getAvailableWeekdayKeys(userId);
+    if (availableWeekdays.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('All weekdays are already in use for this routine.'),
+          ),
+        );
+      }
       return;
     }
 
-    final value = controller.text.trim();
-    if (value.isEmpty) {
+    final selection = await _showAddDayDialog(availableWeekdays);
+    if (selection == null) {
       return;
     }
 
-    await ref.read(routineRepositoryProvider).addDay(userId, value);
+    await ref
+        .read(routineRepositoryProvider)
+        .addDay(userId, selection.weekdayKey, selection.title);
     await ref.read(syncServiceProvider).syncNow();
   }
 
   Future<void> _editDay(RoutineDayDraft day) async {
     final controller = TextEditingController(text: day.title);
     final saved = await _showTextDialog(
-      title: 'Edit day',
-      label: 'Day title',
+      title: 'Edit workout name',
+      label: 'Workout name',
       controller: controller,
     );
     if (!saved) {
@@ -276,6 +283,136 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
         false;
   }
 
+  Future<_NewRoutineDaySelection?> _showAddDayDialog(
+    List<String> availableWeekdays,
+  ) async {
+    final controller = TextEditingController();
+    var selectedWeekday = availableWeekdays.first;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AppColors.outlineVariant),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 32,
+                      offset: Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Add routine day',
+                      style: AppTypography.headlineMd.copyWith(
+                        color: AppColors.onBackground,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Choose an available weekday and name the workout for that day.',
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedWeekday,
+                      dropdownColor: AppColors.surfaceContainerHigh,
+                      style: AppTypography.bodyLg.copyWith(
+                        color: AppColors.onBackground,
+                      ),
+                      decoration: _fieldDecoration(label: 'Weekday'),
+                      items: [
+                        for (final weekdayKey in availableWeekdays)
+                          DropdownMenuItem<String>(
+                            value: weekdayKey,
+                            child: Text(routineWeekdayLabel(weekdayKey)),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) {
+                          return;
+                        }
+                        setModalState(() {
+                          selectedWeekday = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: controller,
+                      style: AppTypography.bodyLg.copyWith(
+                        color: AppColors.onBackground,
+                      ),
+                      decoration: _fieldDecoration(
+                        label: 'Workout name',
+                        hint: 'Push',
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.of(context).pop(false),
+                            style: _secondaryButtonStyle(),
+                            child: Text(
+                              'Cancel',
+                              style: AppTypography.labelBold.copyWith(
+                                color: AppColors.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () => Navigator.of(context).pop(true),
+                            style: _primaryButtonStyle(),
+                            child: Text(
+                              'Save',
+                              style: AppTypography.labelBold.copyWith(
+                                color: AppColors.onPrimaryFixed,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    final title = controller.text.trim();
+    if (saved != true || title.isEmpty) {
+      return null;
+    }
+
+    return _NewRoutineDaySelection(
+      weekdayKey: selectedWeekday,
+      title: title,
+    );
+  }
+
   Future<RoutineExerciseInput?> _showExerciseForm({
     required String title,
     RoutineExerciseDraft? initial,
@@ -283,7 +420,6 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     final setsController = TextEditingController(
       text: initial != null ? '${initial.sets}' : '',
     );
-    final repsController = TextEditingController(text: initial?.reps ?? '');
     final weightController = TextEditingController(
       text: initial != null ? '${initial.weightKg}' : '',
     );
@@ -350,19 +486,6 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                           decoration: _fieldDecoration(
                             label: 'Sets',
                             hint: '4',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: repsController,
-                          style: AppTypography.bodyLg.copyWith(
-                            color: AppColors.onBackground,
-                          ),
-                          decoration: _fieldDecoration(
-                            label: 'Reps',
-                            hint: '8-10',
                           ),
                         ),
                       ),
@@ -445,14 +568,10 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     }
 
     final sets = int.tryParse(setsController.text.trim());
-    final reps = repsController.text.trim();
     final weightKg = double.tryParse(weightController.text.trim());
     final restSeconds = int.tryParse(restController.text.trim());
 
-    if (sets == null ||
-        reps.isEmpty ||
-        weightKg == null ||
-        restSeconds == null) {
+    if (sets == null || weightKg == null || restSeconds == null) {
       return null;
     }
 
@@ -460,7 +579,6 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
       exerciseId: initial?.exerciseId,
       name: initial?.name ?? '',
       sets: sets,
-      reps: reps,
       weightKg: weightKg,
       restSeconds: restSeconds,
     );
@@ -471,7 +589,6 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
   }) async {
     final user = ref.read(currentUserProvider);
     final setsController = TextEditingController();
-    final repsController = TextEditingController();
     final weightController = TextEditingController();
     final restController = TextEditingController();
     final categories = systemExerciseCategories;
@@ -519,7 +636,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Choose a movement from your library and set the prescription.',
+                        'Choose a movement from your library and set the plan for this session template.',
                         style: AppTypography.bodySm.copyWith(
                           color: AppColors.onSurfaceVariant,
                         ),
@@ -662,19 +779,6 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextField(
-                              controller: repsController,
-                              style: AppTypography.bodyLg.copyWith(
-                                color: AppColors.onBackground,
-                              ),
-                              decoration: _fieldDecoration(
-                                label: 'Reps',
-                                hint: '8-10',
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -759,14 +863,10 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     final exercise = selectedExercise!;
 
     final sets = int.tryParse(setsController.text.trim());
-    final reps = repsController.text.trim();
     final weightKg = double.tryParse(weightController.text.trim());
     final restSeconds = int.tryParse(restController.text.trim());
 
-    if (sets == null ||
-        reps.isEmpty ||
-        weightKg == null ||
-        restSeconds == null) {
+    if (sets == null || weightKg == null || restSeconds == null) {
       return null;
     }
 
@@ -774,7 +874,6 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
       exerciseId: exercise.id,
       name: exercise.name,
       sets: sets,
-      reps: reps,
       weightKg: weightKg,
       restSeconds: restSeconds,
     );
@@ -1123,11 +1222,23 @@ class _RoutineDayCard extends StatelessWidget {
                       color: AppColors.onSurfaceVariant,
                     ),
                     const SizedBox(width: 12),
-                    Text(
-                      day.title,
-                      style: AppTypography.headlineMd.copyWith(
-                        color: AppColors.onSurface,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          day.weekdayLabel,
+                          style: AppTypography.labelBold.copyWith(
+                            color: AppColors.surfaceTint,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          day.title,
+                          style: AppTypography.headlineMd.copyWith(
+                            color: AppColors.onSurface,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -1147,7 +1258,7 @@ class _RoutineDayCard extends StatelessWidget {
                   itemBuilder: (context) => const [
                     PopupMenuItem<String>(
                       value: 'edit',
-                      child: Text('Edit day'),
+                      child: Text('Edit workout name'),
                     ),
                     PopupMenuItem<String>(
                       value: 'delete',
@@ -1178,21 +1289,19 @@ class _RoutineDayCard extends StatelessWidget {
             height: 48,
             child: OutlinedButton.icon(
               onPressed: onAddExercise,
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.outlineVariant),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+              icon: const Icon(Icons.add, color: AppColors.primaryFixed),
+              label: Text(
+                'Add exercise',
+                style: AppTypography.labelBold.copyWith(
+                  color: AppColors.primaryFixed,
                 ),
               ),
-              icon: const Icon(
-                Icons.add,
-                color: AppColors.onSurfaceVariant,
-                size: 18,
-              ),
-              label: Text(
-                'ADD EXERCISE',
-                style: AppTypography.labelBold.copyWith(
-                  color: AppColors.onSurfaceVariant,
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(
+                  color: AppColors.primaryFixed.withValues(alpha: 0.25),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
             ),
@@ -1201,6 +1310,16 @@ class _RoutineDayCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NewRoutineDaySelection {
+  const _NewRoutineDaySelection({
+    required this.weekdayKey,
+    required this.title,
+  });
+
+  final String weekdayKey;
+  final String title;
 }
 
 class _RoutineExerciseTile extends StatelessWidget {

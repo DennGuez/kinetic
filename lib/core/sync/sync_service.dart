@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../local/app_database.dart';
+import '../../features/routines/domain/routine_weekdays.dart';
 import '../../features/workout/domain/exercise_catalog.dart';
 
 class SyncService {
@@ -171,6 +172,9 @@ class SyncService {
               RoutineDaysLocalCompanion.insert(
                 id: dayRow['id'] as String,
                 routineId: dayRow['routine_id'] as String,
+                weekdayKey: Value(
+                  (dayRow['weekday_key'] as String?) ?? 'monday',
+                ),
                 title: dayRow['title'] as String,
                 sequenceOrder: Value(
                   (dayRow['sequence_order'] as num?)?.toInt() ?? 0,
@@ -234,27 +238,38 @@ class SyncService {
         .eq('user_id', userId)
         .order('started_at', ascending: false);
 
+    final remoteSessionIds = <String>{};
+    final remoteSessionExerciseIds = <String>{};
+    final remoteWorkoutSetIds = <String>{};
+
     for (final item in sessions as List) {
       final row = item as Map<String, dynamic>;
-      await _database
-          .into(_database.workoutSessionsLocal)
-          .insertOnConflictUpdate(
-            WorkoutSessionsLocalCompanion.insert(
-              id: row['id'] as String,
-              userId: row['user_id'] as String,
-              name: row['name'] as String,
-              routineDayId: Value(row['routine_day_id'] as String?),
-              startedAt: _parseDate(row['started_at']) ?? DateTime.now(),
-              completedAt: Value(_parseDate(row['completed_at'])),
-              notes: Value(row['notes'] as String?),
-              createdAt: _parseDate(row['created_at']) ?? DateTime.now(),
-              updatedAt: _parseDate(row['updated_at']) ?? DateTime.now(),
-              syncStatus: const Value(SyncStatuses.synced),
-              lastSyncedAt: Value(DateTime.now()),
-            ),
-          );
-
       final sessionId = row['id'] as String;
+      remoteSessionIds.add(sessionId);
+      final localSession = await (_database.select(
+        _database.workoutSessionsLocal,
+      )..where((tbl) => tbl.id.equals(sessionId))).getSingleOrNull();
+
+      if (_canApplyRemoteRow(localSession?.syncStatus)) {
+        await _database
+            .into(_database.workoutSessionsLocal)
+            .insertOnConflictUpdate(
+              WorkoutSessionsLocalCompanion.insert(
+                id: sessionId,
+                userId: row['user_id'] as String,
+                name: row['name'] as String,
+                routineDayId: Value(row['routine_day_id'] as String?),
+                startedAt: _parseDate(row['started_at']) ?? DateTime.now(),
+                completedAt: Value(_parseDate(row['completed_at'])),
+                notes: Value(row['notes'] as String?),
+                createdAt: _parseDate(row['created_at']) ?? DateTime.now(),
+                updatedAt: _parseDate(row['updated_at']) ?? DateTime.now(),
+                syncStatus: const Value(SyncStatuses.synced),
+                lastSyncedAt: Value(DateTime.now()),
+              ),
+            );
+      }
+
       final sessionExercises = await _supabase
           .from('workout_session_exercises')
           .select()
@@ -263,28 +278,50 @@ class SyncService {
 
       for (final exerciseItem in sessionExercises as List) {
         final exerciseRow = exerciseItem as Map<String, dynamic>;
-        await _database
-            .into(_database.workoutSessionExercisesLocal)
-            .insertOnConflictUpdate(
-              WorkoutSessionExercisesLocalCompanion.insert(
-                id: exerciseRow['id'] as String,
-                sessionId: exerciseRow['session_id'] as String,
-                exerciseId: Value(exerciseRow['exercise_id'] as String?),
-                exerciseName: exerciseRow['exercise_name'] as String,
-                notes: Value(exerciseRow['notes'] as String?),
-                sequenceOrder: Value(
-                  (exerciseRow['sequence_order'] as num?)?.toInt() ?? 0,
-                ),
-                createdAt:
-                    _parseDate(exerciseRow['created_at']) ?? DateTime.now(),
-                updatedAt:
-                    _parseDate(exerciseRow['updated_at']) ?? DateTime.now(),
-                syncStatus: const Value(SyncStatuses.synced),
-                lastSyncedAt: Value(DateTime.now()),
-              ),
-            );
-
         final sessionExerciseId = exerciseRow['id'] as String;
+        remoteSessionExerciseIds.add(sessionExerciseId);
+        final localSessionExercise = await (_database.select(
+          _database.workoutSessionExercisesLocal,
+        )..where((tbl) => tbl.id.equals(sessionExerciseId))).getSingleOrNull();
+
+        if (_canApplyRemoteRow(localSessionExercise?.syncStatus)) {
+          await _database
+              .into(_database.workoutSessionExercisesLocal)
+              .insertOnConflictUpdate(
+                WorkoutSessionExercisesLocalCompanion.insert(
+                  id: sessionExerciseId,
+                  sessionId: exerciseRow['session_id'] as String,
+                  exerciseId: Value(exerciseRow['exercise_id'] as String?),
+                  sourceRoutineDayExerciseId: Value(
+                    exerciseRow['source_routine_day_exercise_id'] as String?,
+                  ),
+                  exerciseName: exerciseRow['exercise_name'] as String,
+                  targetSets: Value(
+                    (exerciseRow['target_sets'] as num?)?.toInt() ?? 0,
+                  ),
+                  targetReps: Value(
+                    (exerciseRow['target_reps'] as String?) ?? '',
+                  ),
+                  targetWeightKg: Value(
+                    (exerciseRow['target_weight_kg'] as num?)?.toDouble(),
+                  ),
+                  restSeconds: Value(
+                    (exerciseRow['rest_seconds'] as num?)?.toInt(),
+                  ),
+                  notes: Value(exerciseRow['notes'] as String?),
+                  sequenceOrder: Value(
+                    (exerciseRow['sequence_order'] as num?)?.toInt() ?? 0,
+                  ),
+                  createdAt:
+                      _parseDate(exerciseRow['created_at']) ?? DateTime.now(),
+                  updatedAt:
+                      _parseDate(exerciseRow['updated_at']) ?? DateTime.now(),
+                  syncStatus: const Value(SyncStatuses.synced),
+                  lastSyncedAt: Value(DateTime.now()),
+                ),
+              );
+        }
+
         final sets = await _supabase
             .from('workout_sets')
             .select()
@@ -293,29 +330,46 @@ class SyncService {
 
         for (final setItem in sets as List) {
           final setRow = setItem as Map<String, dynamic>;
-          await _database
-              .into(_database.workoutSetsLocal)
-              .insertOnConflictUpdate(
-                WorkoutSetsLocalCompanion.insert(
-                  id: setRow['id'] as String,
-                  sessionExerciseId: setRow['session_exercise_id'] as String,
-                  weight: Value((setRow['weight'] as num?)?.toDouble() ?? 0),
-                  reps: Value((setRow['reps'] as num?)?.toInt() ?? 0),
-                  isCompleted: Value(
-                    (setRow['is_completed'] as bool?) ?? false,
+          final setId = setRow['id'] as String;
+          remoteWorkoutSetIds.add(setId);
+          final localSet = await (_database.select(
+            _database.workoutSetsLocal,
+          )..where((tbl) => tbl.id.equals(setId))).getSingleOrNull();
+
+          if (_canApplyRemoteRow(localSet?.syncStatus)) {
+            await _database
+                .into(_database.workoutSetsLocal)
+                .insertOnConflictUpdate(
+                  WorkoutSetsLocalCompanion.insert(
+                    id: setId,
+                    sessionExerciseId: setRow['session_exercise_id'] as String,
+                    weight: Value((setRow['weight'] as num?)?.toDouble() ?? 0),
+                    reps: Value((setRow['reps'] as num?)?.toInt() ?? 0),
+                    isCompleted: Value(
+                      (setRow['is_completed'] as bool?) ?? false,
+                    ),
+                    sequenceOrder: Value(
+                      (setRow['sequence_order'] as num?)?.toInt() ?? 0,
+                    ),
+                    createdAt:
+                        _parseDate(setRow['created_at']) ?? DateTime.now(),
+                    updatedAt:
+                        _parseDate(setRow['updated_at']) ?? DateTime.now(),
+                    syncStatus: const Value(SyncStatuses.synced),
+                    lastSyncedAt: Value(DateTime.now()),
                   ),
-                  sequenceOrder: Value(
-                    (setRow['sequence_order'] as num?)?.toInt() ?? 0,
-                  ),
-                  createdAt: _parseDate(setRow['created_at']) ?? DateTime.now(),
-                  updatedAt: _parseDate(setRow['updated_at']) ?? DateTime.now(),
-                  syncStatus: const Value(SyncStatuses.synced),
-                  lastSyncedAt: Value(DateTime.now()),
-                ),
-              );
+                );
+          }
         }
       }
     }
+
+    await _reconcileMissingRemoteWorkoutData(
+      userId: userId,
+      remoteSessionIds: remoteSessionIds,
+      remoteSessionExerciseIds: remoteSessionExerciseIds,
+      remoteWorkoutSetIds: remoteWorkoutSetIds,
+    );
   }
 
   Future<void> _pushProfiles(String userId) async {
@@ -400,6 +454,7 @@ class SyncService {
       await _supabase.from('routine_days').upsert({
         'id': row.id,
         'routine_id': row.routineId,
+        'weekday_key': _normalizeWeekdayForSync(row.weekdayKey),
         'title': row.title,
         'sequence_order': row.sequenceOrder,
         'created_at': row.createdAt.toIso8601String(),
@@ -494,7 +549,12 @@ class SyncService {
         'id': row.id,
         'session_id': row.sessionId,
         'exercise_id': row.exerciseId,
+        'source_routine_day_exercise_id': row.sourceRoutineDayExerciseId,
         'exercise_name': row.exerciseName,
+        'target_sets': row.targetSets,
+        'target_reps': row.targetReps,
+        'target_weight_kg': row.targetWeightKg,
+        'rest_seconds': row.restSeconds,
         'notes': row.notes,
         'sequence_order': row.sequenceOrder,
         'created_at': row.createdAt.toIso8601String(),
@@ -717,5 +777,122 @@ class SyncService {
       return value;
     }
     return DateTime.tryParse(value as String);
+  }
+
+  String _normalizeWeekdayForSync(String rawWeekday) {
+    final normalized = rawWeekday.trim().toLowerCase();
+    if (!orderedRoutineWeekdayKeys.contains(normalized)) {
+      return 'monday';
+    }
+    return normalized;
+  }
+
+  bool _canApplyRemoteRow(String? syncStatus) {
+    return syncStatus == null || syncStatus == SyncStatuses.synced;
+  }
+
+  bool _shouldPreserveLocalPendingCreate(String syncStatus) {
+    return syncStatus == SyncStatuses.pendingCreate;
+  }
+
+  Future<void> _reconcileMissingRemoteWorkoutData({
+    required String userId,
+    required Set<String> remoteSessionIds,
+    required Set<String> remoteSessionExerciseIds,
+    required Set<String> remoteWorkoutSetIds,
+  }) async {
+    final localSessions =
+        await (_database.select(_database.workoutSessionsLocal)..where(
+              (tbl) => tbl.userId.equals(userId) & tbl.deletedAt.isNull(),
+            ))
+            .get();
+
+    for (final localSession in localSessions) {
+      if (remoteSessionIds.contains(localSession.id) ||
+          _shouldPreserveLocalPendingCreate(localSession.syncStatus)) {
+        continue;
+      }
+      await _hardDeleteWorkoutSessionTree(localSession.id);
+    }
+
+    final localSessionExercises =
+        await (_database.select(_database.workoutSessionExercisesLocal)..where(
+              (tbl) => tbl.deletedAt.isNull(),
+            ))
+            .get();
+
+    for (final localSessionExercise in localSessionExercises) {
+      final parentSession = await (_database.select(
+        _database.workoutSessionsLocal,
+      )..where((tbl) => tbl.id.equals(localSessionExercise.sessionId))).getSingleOrNull();
+      if (parentSession == null || parentSession.userId != userId) {
+        continue;
+      }
+      if (remoteSessionExerciseIds.contains(localSessionExercise.id) ||
+          _shouldPreserveLocalPendingCreate(localSessionExercise.syncStatus)) {
+        continue;
+      }
+      await _hardDeleteWorkoutSessionExerciseTree(localSessionExercise.id);
+    }
+
+    final localSets =
+        await (_database.select(_database.workoutSetsLocal)..where(
+              (tbl) => tbl.deletedAt.isNull(),
+            ))
+            .get();
+
+    for (final localSet in localSets) {
+      final sessionExercise = await (_database.select(
+        _database.workoutSessionExercisesLocal,
+      )..where((tbl) => tbl.id.equals(localSet.sessionExerciseId))).getSingleOrNull();
+      if (sessionExercise == null) {
+        await (_database.delete(
+          _database.workoutSetsLocal,
+        )..where((tbl) => tbl.id.equals(localSet.id))).go();
+        continue;
+      }
+
+      final parentSession = await (_database.select(
+        _database.workoutSessionsLocal,
+      )..where((tbl) => tbl.id.equals(sessionExercise.sessionId))).getSingleOrNull();
+      if (parentSession == null || parentSession.userId != userId) {
+        continue;
+      }
+      if (remoteWorkoutSetIds.contains(localSet.id) ||
+          _shouldPreserveLocalPendingCreate(localSet.syncStatus)) {
+        continue;
+      }
+      await (_database.delete(
+        _database.workoutSetsLocal,
+      )..where((tbl) => tbl.id.equals(localSet.id))).go();
+    }
+  }
+
+  Future<void> _hardDeleteWorkoutSessionTree(String sessionId) async {
+    final sessionExerciseRows =
+        await (_database.select(_database.workoutSessionExercisesLocal)..where(
+              (tbl) => tbl.sessionId.equals(sessionId),
+            ))
+            .get();
+
+    for (final sessionExercise in sessionExerciseRows) {
+      await _hardDeleteWorkoutSessionExerciseTree(sessionExercise.id);
+    }
+
+    await (_database.delete(
+      _database.workoutSessionsLocal,
+    )..where((tbl) => tbl.id.equals(sessionId))).go();
+  }
+
+  Future<void> _hardDeleteWorkoutSessionExerciseTree(
+    String sessionExerciseId,
+  ) async {
+    await (_database.delete(
+      _database.workoutSetsLocal,
+    )..where((tbl) => tbl.sessionExerciseId.equals(sessionExerciseId))).go();
+
+    await (_database.delete(
+      _database.workoutSessionExercisesLocal,
+    )..where((tbl) => tbl.id.equals(sessionExerciseId))).go();
   }
 }

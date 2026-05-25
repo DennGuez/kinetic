@@ -1,3 +1,4 @@
+import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
 import '../../domain/entities/session_exercise.dart';
 import '../../domain/entities/workout_session.dart';
@@ -23,6 +24,15 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   @override
   Future<WorkoutSession> startSession({required String name}) {
     return _remoteDataSource.startSession(name: name);
+  }
+
+  @override
+  Future<ActiveWorkoutSnapshot> startSessionFromRoutineDay({
+    required String routineDayId,
+  }) {
+    throw UnimplementedError(
+      'SupabaseWorkoutRepository is no longer the active path for workout sessions.',
+    );
   }
 
   @override

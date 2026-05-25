@@ -1,3 +1,4 @@
+import '../entities/active_workout_snapshot.dart';
 import '../entities/exercise.dart';
 import '../entities/session_exercise.dart';
 import '../entities/workout_session.dart';
@@ -9,6 +10,10 @@ abstract class WorkoutRepository {
   Future<List<WorkoutSession>> getWorkoutSessions();
 
   Future<WorkoutSession> startSession({required String name});
+
+  Future<ActiveWorkoutSnapshot> startSessionFromRoutineDay({
+    required String routineDayId,
+  });
 
   Future<WorkoutSession> completeSession(String sessionId, {String? notes});
 

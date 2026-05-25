@@ -3,7 +3,6 @@ class RoutineExerciseDraft {
   final String exerciseId;
   final String name;
   final int sets;
-  final String reps;
   final double weightKg;
   final int restSeconds;
 
@@ -12,22 +11,24 @@ class RoutineExerciseDraft {
     required this.exerciseId,
     required this.name,
     required this.sets,
-    required this.reps,
     required this.weightKg,
     required this.restSeconds,
   });
 
-  String get summary =>
-      '$sets sets · $reps reps · ${weightKg}kg · ${restSeconds}s rest';
+  String get summary => '$sets sets · ${weightKg}kg · ${restSeconds}s rest';
 }
 
 class RoutineDayDraft {
   final String id;
+  final String weekdayKey;
+  final String weekdayLabel;
   final String title;
   final List<RoutineExerciseDraft> exercises;
 
   const RoutineDayDraft({
     required this.id,
+    required this.weekdayKey,
+    required this.weekdayLabel,
     required this.title,
     required this.exercises,
   });
@@ -49,7 +50,6 @@ class RoutineExerciseInput {
   final String? exerciseId;
   final String name;
   final int sets;
-  final String reps;
   final double weightKg;
   final int restSeconds;
 
@@ -57,7 +57,6 @@ class RoutineExerciseInput {
     this.exerciseId,
     required this.name,
     required this.sets,
-    required this.reps,
     required this.weightKg,
     required this.restSeconds,
   });

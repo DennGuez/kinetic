@@ -1889,6 +1889,18 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
       'REFERENCES routines_local (id)',
     ),
   );
+  static const VerificationMeta _weekdayKeyMeta = const VerificationMeta(
+    'weekdayKey',
+  );
+  @override
+  late final GeneratedColumn<String> weekdayKey = GeneratedColumn<String>(
+    'weekday_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('monday'),
+  );
   static const VerificationMeta _titleMeta = const VerificationMeta('title');
   @override
   late final GeneratedColumn<String> title = GeneratedColumn<String>(
@@ -1970,6 +1982,7 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
   List<GeneratedColumn> get $columns => [
     id,
     routineId,
+    weekdayKey,
     title,
     sequenceOrder,
     createdAt,
@@ -2002,6 +2015,12 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
       );
     } else if (isInserting) {
       context.missing(_routineIdMeta);
+    }
+    if (data.containsKey('weekday_key')) {
+      context.handle(
+        _weekdayKeyMeta,
+        weekdayKey.isAcceptableOrUnknown(data['weekday_key']!, _weekdayKeyMeta),
+      );
     }
     if (data.containsKey('title')) {
       context.handle(
@@ -2074,6 +2093,10 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
         DriftSqlType.string,
         data['${effectivePrefix}routine_id'],
       )!,
+      weekdayKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}weekday_key'],
+      )!,
       title: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}title'],
@@ -2115,6 +2138,7 @@ class RoutineDaysLocalData extends DataClass
     implements Insertable<RoutineDaysLocalData> {
   final String id;
   final String routineId;
+  final String weekdayKey;
   final String title;
   final int sequenceOrder;
   final DateTime createdAt;
@@ -2125,6 +2149,7 @@ class RoutineDaysLocalData extends DataClass
   const RoutineDaysLocalData({
     required this.id,
     required this.routineId,
+    required this.weekdayKey,
     required this.title,
     required this.sequenceOrder,
     required this.createdAt,
@@ -2138,6 +2163,7 @@ class RoutineDaysLocalData extends DataClass
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['routine_id'] = Variable<String>(routineId);
+    map['weekday_key'] = Variable<String>(weekdayKey);
     map['title'] = Variable<String>(title);
     map['sequence_order'] = Variable<int>(sequenceOrder);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -2156,6 +2182,7 @@ class RoutineDaysLocalData extends DataClass
     return RoutineDaysLocalCompanion(
       id: Value(id),
       routineId: Value(routineId),
+      weekdayKey: Value(weekdayKey),
       title: Value(title),
       sequenceOrder: Value(sequenceOrder),
       createdAt: Value(createdAt),
@@ -2178,6 +2205,7 @@ class RoutineDaysLocalData extends DataClass
     return RoutineDaysLocalData(
       id: serializer.fromJson<String>(json['id']),
       routineId: serializer.fromJson<String>(json['routineId']),
+      weekdayKey: serializer.fromJson<String>(json['weekdayKey']),
       title: serializer.fromJson<String>(json['title']),
       sequenceOrder: serializer.fromJson<int>(json['sequenceOrder']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -2193,6 +2221,7 @@ class RoutineDaysLocalData extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'routineId': serializer.toJson<String>(routineId),
+      'weekdayKey': serializer.toJson<String>(weekdayKey),
       'title': serializer.toJson<String>(title),
       'sequenceOrder': serializer.toJson<int>(sequenceOrder),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -2206,6 +2235,7 @@ class RoutineDaysLocalData extends DataClass
   RoutineDaysLocalData copyWith({
     String? id,
     String? routineId,
+    String? weekdayKey,
     String? title,
     int? sequenceOrder,
     DateTime? createdAt,
@@ -2216,6 +2246,7 @@ class RoutineDaysLocalData extends DataClass
   }) => RoutineDaysLocalData(
     id: id ?? this.id,
     routineId: routineId ?? this.routineId,
+    weekdayKey: weekdayKey ?? this.weekdayKey,
     title: title ?? this.title,
     sequenceOrder: sequenceOrder ?? this.sequenceOrder,
     createdAt: createdAt ?? this.createdAt,
@@ -2228,6 +2259,9 @@ class RoutineDaysLocalData extends DataClass
     return RoutineDaysLocalData(
       id: data.id.present ? data.id.value : this.id,
       routineId: data.routineId.present ? data.routineId.value : this.routineId,
+      weekdayKey: data.weekdayKey.present
+          ? data.weekdayKey.value
+          : this.weekdayKey,
       title: data.title.present ? data.title.value : this.title,
       sequenceOrder: data.sequenceOrder.present
           ? data.sequenceOrder.value
@@ -2249,6 +2283,7 @@ class RoutineDaysLocalData extends DataClass
     return (StringBuffer('RoutineDaysLocalData(')
           ..write('id: $id, ')
           ..write('routineId: $routineId, ')
+          ..write('weekdayKey: $weekdayKey, ')
           ..write('title: $title, ')
           ..write('sequenceOrder: $sequenceOrder, ')
           ..write('createdAt: $createdAt, ')
@@ -2264,6 +2299,7 @@ class RoutineDaysLocalData extends DataClass
   int get hashCode => Object.hash(
     id,
     routineId,
+    weekdayKey,
     title,
     sequenceOrder,
     createdAt,
@@ -2278,6 +2314,7 @@ class RoutineDaysLocalData extends DataClass
       (other is RoutineDaysLocalData &&
           other.id == this.id &&
           other.routineId == this.routineId &&
+          other.weekdayKey == this.weekdayKey &&
           other.title == this.title &&
           other.sequenceOrder == this.sequenceOrder &&
           other.createdAt == this.createdAt &&
@@ -2290,6 +2327,7 @@ class RoutineDaysLocalData extends DataClass
 class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
   final Value<String> id;
   final Value<String> routineId;
+  final Value<String> weekdayKey;
   final Value<String> title;
   final Value<int> sequenceOrder;
   final Value<DateTime> createdAt;
@@ -2301,6 +2339,7 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
   const RoutineDaysLocalCompanion({
     this.id = const Value.absent(),
     this.routineId = const Value.absent(),
+    this.weekdayKey = const Value.absent(),
     this.title = const Value.absent(),
     this.sequenceOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -2313,6 +2352,7 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
   RoutineDaysLocalCompanion.insert({
     required String id,
     required String routineId,
+    this.weekdayKey = const Value.absent(),
     required String title,
     this.sequenceOrder = const Value.absent(),
     required DateTime createdAt,
@@ -2329,6 +2369,7 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
   static Insertable<RoutineDaysLocalData> custom({
     Expression<String>? id,
     Expression<String>? routineId,
+    Expression<String>? weekdayKey,
     Expression<String>? title,
     Expression<int>? sequenceOrder,
     Expression<DateTime>? createdAt,
@@ -2341,6 +2382,7 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (routineId != null) 'routine_id': routineId,
+      if (weekdayKey != null) 'weekday_key': weekdayKey,
       if (title != null) 'title': title,
       if (sequenceOrder != null) 'sequence_order': sequenceOrder,
       if (createdAt != null) 'created_at': createdAt,
@@ -2355,6 +2397,7 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
   RoutineDaysLocalCompanion copyWith({
     Value<String>? id,
     Value<String>? routineId,
+    Value<String>? weekdayKey,
     Value<String>? title,
     Value<int>? sequenceOrder,
     Value<DateTime>? createdAt,
@@ -2367,6 +2410,7 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     return RoutineDaysLocalCompanion(
       id: id ?? this.id,
       routineId: routineId ?? this.routineId,
+      weekdayKey: weekdayKey ?? this.weekdayKey,
       title: title ?? this.title,
       sequenceOrder: sequenceOrder ?? this.sequenceOrder,
       createdAt: createdAt ?? this.createdAt,
@@ -2386,6 +2430,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     }
     if (routineId.present) {
       map['routine_id'] = Variable<String>(routineId.value);
+    }
+    if (weekdayKey.present) {
+      map['weekday_key'] = Variable<String>(weekdayKey.value);
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
@@ -2419,6 +2466,7 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     return (StringBuffer('RoutineDaysLocalCompanion(')
           ..write('id: $id, ')
           ..write('routineId: $routineId, ')
+          ..write('weekdayKey: $weekdayKey, ')
           ..write('title: $title, ')
           ..write('sequenceOrder: $sequenceOrder, ')
           ..write('createdAt: $createdAt, ')
@@ -4058,6 +4106,17 @@ class $WorkoutSessionExercisesLocalTable extends WorkoutSessionExercisesLocal
       'REFERENCES exercises_local (id)',
     ),
   );
+  static const VerificationMeta _sourceRoutineDayExerciseIdMeta =
+      const VerificationMeta('sourceRoutineDayExerciseId');
+  @override
+  late final GeneratedColumn<String> sourceRoutineDayExerciseId =
+      GeneratedColumn<String>(
+        'source_routine_day_exercise_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _exerciseNameMeta = const VerificationMeta(
     'exerciseName',
   );
@@ -4068,6 +4127,52 @@ class $WorkoutSessionExercisesLocalTable extends WorkoutSessionExercisesLocal
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetSetsMeta = const VerificationMeta(
+    'targetSets',
+  );
+  @override
+  late final GeneratedColumn<int> targetSets = GeneratedColumn<int>(
+    'target_sets',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _targetRepsMeta = const VerificationMeta(
+    'targetReps',
+  );
+  @override
+  late final GeneratedColumn<String> targetReps = GeneratedColumn<String>(
+    'target_reps',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _targetWeightKgMeta = const VerificationMeta(
+    'targetWeightKg',
+  );
+  @override
+  late final GeneratedColumn<double> targetWeightKg = GeneratedColumn<double>(
+    'target_weight_kg',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _restSecondsMeta = const VerificationMeta(
+    'restSeconds',
+  );
+  @override
+  late final GeneratedColumn<int> restSeconds = GeneratedColumn<int>(
+    'rest_seconds',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _notesMeta = const VerificationMeta('notes');
   @override
@@ -4151,7 +4256,12 @@ class $WorkoutSessionExercisesLocalTable extends WorkoutSessionExercisesLocal
     id,
     sessionId,
     exerciseId,
+    sourceRoutineDayExerciseId,
     exerciseName,
+    targetSets,
+    targetReps,
+    targetWeightKg,
+    restSeconds,
     notes,
     sequenceOrder,
     createdAt,
@@ -4191,6 +4301,15 @@ class $WorkoutSessionExercisesLocalTable extends WorkoutSessionExercisesLocal
         exerciseId.isAcceptableOrUnknown(data['exercise_id']!, _exerciseIdMeta),
       );
     }
+    if (data.containsKey('source_routine_day_exercise_id')) {
+      context.handle(
+        _sourceRoutineDayExerciseIdMeta,
+        sourceRoutineDayExerciseId.isAcceptableOrUnknown(
+          data['source_routine_day_exercise_id']!,
+          _sourceRoutineDayExerciseIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('exercise_name')) {
       context.handle(
         _exerciseNameMeta,
@@ -4201,6 +4320,36 @@ class $WorkoutSessionExercisesLocalTable extends WorkoutSessionExercisesLocal
       );
     } else if (isInserting) {
       context.missing(_exerciseNameMeta);
+    }
+    if (data.containsKey('target_sets')) {
+      context.handle(
+        _targetSetsMeta,
+        targetSets.isAcceptableOrUnknown(data['target_sets']!, _targetSetsMeta),
+      );
+    }
+    if (data.containsKey('target_reps')) {
+      context.handle(
+        _targetRepsMeta,
+        targetReps.isAcceptableOrUnknown(data['target_reps']!, _targetRepsMeta),
+      );
+    }
+    if (data.containsKey('target_weight_kg')) {
+      context.handle(
+        _targetWeightKgMeta,
+        targetWeightKg.isAcceptableOrUnknown(
+          data['target_weight_kg']!,
+          _targetWeightKgMeta,
+        ),
+      );
+    }
+    if (data.containsKey('rest_seconds')) {
+      context.handle(
+        _restSecondsMeta,
+        restSeconds.isAcceptableOrUnknown(
+          data['rest_seconds']!,
+          _restSecondsMeta,
+        ),
+      );
     }
     if (data.containsKey('notes')) {
       context.handle(
@@ -4278,10 +4427,30 @@ class $WorkoutSessionExercisesLocalTable extends WorkoutSessionExercisesLocal
         DriftSqlType.string,
         data['${effectivePrefix}exercise_id'],
       ),
+      sourceRoutineDayExerciseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_routine_day_exercise_id'],
+      ),
       exerciseName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}exercise_name'],
       )!,
+      targetSets: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}target_sets'],
+      )!,
+      targetReps: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_reps'],
+      )!,
+      targetWeightKg: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}target_weight_kg'],
+      ),
+      restSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}rest_seconds'],
+      ),
       notes: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
@@ -4324,7 +4493,12 @@ class WorkoutSessionExercisesLocalData extends DataClass
   final String id;
   final String sessionId;
   final String? exerciseId;
+  final String? sourceRoutineDayExerciseId;
   final String exerciseName;
+  final int targetSets;
+  final String targetReps;
+  final double? targetWeightKg;
+  final int? restSeconds;
   final String? notes;
   final int sequenceOrder;
   final DateTime createdAt;
@@ -4336,7 +4510,12 @@ class WorkoutSessionExercisesLocalData extends DataClass
     required this.id,
     required this.sessionId,
     this.exerciseId,
+    this.sourceRoutineDayExerciseId,
     required this.exerciseName,
+    required this.targetSets,
+    required this.targetReps,
+    this.targetWeightKg,
+    this.restSeconds,
     this.notes,
     required this.sequenceOrder,
     required this.createdAt,
@@ -4353,7 +4532,20 @@ class WorkoutSessionExercisesLocalData extends DataClass
     if (!nullToAbsent || exerciseId != null) {
       map['exercise_id'] = Variable<String>(exerciseId);
     }
+    if (!nullToAbsent || sourceRoutineDayExerciseId != null) {
+      map['source_routine_day_exercise_id'] = Variable<String>(
+        sourceRoutineDayExerciseId,
+      );
+    }
     map['exercise_name'] = Variable<String>(exerciseName);
+    map['target_sets'] = Variable<int>(targetSets);
+    map['target_reps'] = Variable<String>(targetReps);
+    if (!nullToAbsent || targetWeightKg != null) {
+      map['target_weight_kg'] = Variable<double>(targetWeightKg);
+    }
+    if (!nullToAbsent || restSeconds != null) {
+      map['rest_seconds'] = Variable<int>(restSeconds);
+    }
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
@@ -4377,7 +4569,19 @@ class WorkoutSessionExercisesLocalData extends DataClass
       exerciseId: exerciseId == null && nullToAbsent
           ? const Value.absent()
           : Value(exerciseId),
+      sourceRoutineDayExerciseId:
+          sourceRoutineDayExerciseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceRoutineDayExerciseId),
       exerciseName: Value(exerciseName),
+      targetSets: Value(targetSets),
+      targetReps: Value(targetReps),
+      targetWeightKg: targetWeightKg == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetWeightKg),
+      restSeconds: restSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(restSeconds),
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
@@ -4403,7 +4607,14 @@ class WorkoutSessionExercisesLocalData extends DataClass
       id: serializer.fromJson<String>(json['id']),
       sessionId: serializer.fromJson<String>(json['sessionId']),
       exerciseId: serializer.fromJson<String?>(json['exerciseId']),
+      sourceRoutineDayExerciseId: serializer.fromJson<String?>(
+        json['sourceRoutineDayExerciseId'],
+      ),
       exerciseName: serializer.fromJson<String>(json['exerciseName']),
+      targetSets: serializer.fromJson<int>(json['targetSets']),
+      targetReps: serializer.fromJson<String>(json['targetReps']),
+      targetWeightKg: serializer.fromJson<double?>(json['targetWeightKg']),
+      restSeconds: serializer.fromJson<int?>(json['restSeconds']),
       notes: serializer.fromJson<String?>(json['notes']),
       sequenceOrder: serializer.fromJson<int>(json['sequenceOrder']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -4420,7 +4631,14 @@ class WorkoutSessionExercisesLocalData extends DataClass
       'id': serializer.toJson<String>(id),
       'sessionId': serializer.toJson<String>(sessionId),
       'exerciseId': serializer.toJson<String?>(exerciseId),
+      'sourceRoutineDayExerciseId': serializer.toJson<String?>(
+        sourceRoutineDayExerciseId,
+      ),
       'exerciseName': serializer.toJson<String>(exerciseName),
+      'targetSets': serializer.toJson<int>(targetSets),
+      'targetReps': serializer.toJson<String>(targetReps),
+      'targetWeightKg': serializer.toJson<double?>(targetWeightKg),
+      'restSeconds': serializer.toJson<int?>(restSeconds),
       'notes': serializer.toJson<String?>(notes),
       'sequenceOrder': serializer.toJson<int>(sequenceOrder),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -4435,7 +4653,12 @@ class WorkoutSessionExercisesLocalData extends DataClass
     String? id,
     String? sessionId,
     Value<String?> exerciseId = const Value.absent(),
+    Value<String?> sourceRoutineDayExerciseId = const Value.absent(),
     String? exerciseName,
+    int? targetSets,
+    String? targetReps,
+    Value<double?> targetWeightKg = const Value.absent(),
+    Value<int?> restSeconds = const Value.absent(),
     Value<String?> notes = const Value.absent(),
     int? sequenceOrder,
     DateTime? createdAt,
@@ -4447,7 +4670,16 @@ class WorkoutSessionExercisesLocalData extends DataClass
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
     exerciseId: exerciseId.present ? exerciseId.value : this.exerciseId,
+    sourceRoutineDayExerciseId: sourceRoutineDayExerciseId.present
+        ? sourceRoutineDayExerciseId.value
+        : this.sourceRoutineDayExerciseId,
     exerciseName: exerciseName ?? this.exerciseName,
+    targetSets: targetSets ?? this.targetSets,
+    targetReps: targetReps ?? this.targetReps,
+    targetWeightKg: targetWeightKg.present
+        ? targetWeightKg.value
+        : this.targetWeightKg,
+    restSeconds: restSeconds.present ? restSeconds.value : this.restSeconds,
     notes: notes.present ? notes.value : this.notes,
     sequenceOrder: sequenceOrder ?? this.sequenceOrder,
     createdAt: createdAt ?? this.createdAt,
@@ -4465,9 +4697,24 @@ class WorkoutSessionExercisesLocalData extends DataClass
       exerciseId: data.exerciseId.present
           ? data.exerciseId.value
           : this.exerciseId,
+      sourceRoutineDayExerciseId: data.sourceRoutineDayExerciseId.present
+          ? data.sourceRoutineDayExerciseId.value
+          : this.sourceRoutineDayExerciseId,
       exerciseName: data.exerciseName.present
           ? data.exerciseName.value
           : this.exerciseName,
+      targetSets: data.targetSets.present
+          ? data.targetSets.value
+          : this.targetSets,
+      targetReps: data.targetReps.present
+          ? data.targetReps.value
+          : this.targetReps,
+      targetWeightKg: data.targetWeightKg.present
+          ? data.targetWeightKg.value
+          : this.targetWeightKg,
+      restSeconds: data.restSeconds.present
+          ? data.restSeconds.value
+          : this.restSeconds,
       notes: data.notes.present ? data.notes.value : this.notes,
       sequenceOrder: data.sequenceOrder.present
           ? data.sequenceOrder.value
@@ -4490,7 +4737,12 @@ class WorkoutSessionExercisesLocalData extends DataClass
           ..write('id: $id, ')
           ..write('sessionId: $sessionId, ')
           ..write('exerciseId: $exerciseId, ')
+          ..write('sourceRoutineDayExerciseId: $sourceRoutineDayExerciseId, ')
           ..write('exerciseName: $exerciseName, ')
+          ..write('targetSets: $targetSets, ')
+          ..write('targetReps: $targetReps, ')
+          ..write('targetWeightKg: $targetWeightKg, ')
+          ..write('restSeconds: $restSeconds, ')
           ..write('notes: $notes, ')
           ..write('sequenceOrder: $sequenceOrder, ')
           ..write('createdAt: $createdAt, ')
@@ -4507,7 +4759,12 @@ class WorkoutSessionExercisesLocalData extends DataClass
     id,
     sessionId,
     exerciseId,
+    sourceRoutineDayExerciseId,
     exerciseName,
+    targetSets,
+    targetReps,
+    targetWeightKg,
+    restSeconds,
     notes,
     sequenceOrder,
     createdAt,
@@ -4523,7 +4780,12 @@ class WorkoutSessionExercisesLocalData extends DataClass
           other.id == this.id &&
           other.sessionId == this.sessionId &&
           other.exerciseId == this.exerciseId &&
+          other.sourceRoutineDayExerciseId == this.sourceRoutineDayExerciseId &&
           other.exerciseName == this.exerciseName &&
+          other.targetSets == this.targetSets &&
+          other.targetReps == this.targetReps &&
+          other.targetWeightKg == this.targetWeightKg &&
+          other.restSeconds == this.restSeconds &&
           other.notes == this.notes &&
           other.sequenceOrder == this.sequenceOrder &&
           other.createdAt == this.createdAt &&
@@ -4538,7 +4800,12 @@ class WorkoutSessionExercisesLocalCompanion
   final Value<String> id;
   final Value<String> sessionId;
   final Value<String?> exerciseId;
+  final Value<String?> sourceRoutineDayExerciseId;
   final Value<String> exerciseName;
+  final Value<int> targetSets;
+  final Value<String> targetReps;
+  final Value<double?> targetWeightKg;
+  final Value<int?> restSeconds;
   final Value<String?> notes;
   final Value<int> sequenceOrder;
   final Value<DateTime> createdAt;
@@ -4551,7 +4818,12 @@ class WorkoutSessionExercisesLocalCompanion
     this.id = const Value.absent(),
     this.sessionId = const Value.absent(),
     this.exerciseId = const Value.absent(),
+    this.sourceRoutineDayExerciseId = const Value.absent(),
     this.exerciseName = const Value.absent(),
+    this.targetSets = const Value.absent(),
+    this.targetReps = const Value.absent(),
+    this.targetWeightKg = const Value.absent(),
+    this.restSeconds = const Value.absent(),
     this.notes = const Value.absent(),
     this.sequenceOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -4565,7 +4837,12 @@ class WorkoutSessionExercisesLocalCompanion
     required String id,
     required String sessionId,
     this.exerciseId = const Value.absent(),
+    this.sourceRoutineDayExerciseId = const Value.absent(),
     required String exerciseName,
+    this.targetSets = const Value.absent(),
+    this.targetReps = const Value.absent(),
+    this.targetWeightKg = const Value.absent(),
+    this.restSeconds = const Value.absent(),
     this.notes = const Value.absent(),
     this.sequenceOrder = const Value.absent(),
     required DateTime createdAt,
@@ -4583,7 +4860,12 @@ class WorkoutSessionExercisesLocalCompanion
     Expression<String>? id,
     Expression<String>? sessionId,
     Expression<String>? exerciseId,
+    Expression<String>? sourceRoutineDayExerciseId,
     Expression<String>? exerciseName,
+    Expression<int>? targetSets,
+    Expression<String>? targetReps,
+    Expression<double>? targetWeightKg,
+    Expression<int>? restSeconds,
     Expression<String>? notes,
     Expression<int>? sequenceOrder,
     Expression<DateTime>? createdAt,
@@ -4597,7 +4879,13 @@ class WorkoutSessionExercisesLocalCompanion
       if (id != null) 'id': id,
       if (sessionId != null) 'session_id': sessionId,
       if (exerciseId != null) 'exercise_id': exerciseId,
+      if (sourceRoutineDayExerciseId != null)
+        'source_routine_day_exercise_id': sourceRoutineDayExerciseId,
       if (exerciseName != null) 'exercise_name': exerciseName,
+      if (targetSets != null) 'target_sets': targetSets,
+      if (targetReps != null) 'target_reps': targetReps,
+      if (targetWeightKg != null) 'target_weight_kg': targetWeightKg,
+      if (restSeconds != null) 'rest_seconds': restSeconds,
       if (notes != null) 'notes': notes,
       if (sequenceOrder != null) 'sequence_order': sequenceOrder,
       if (createdAt != null) 'created_at': createdAt,
@@ -4613,7 +4901,12 @@ class WorkoutSessionExercisesLocalCompanion
     Value<String>? id,
     Value<String>? sessionId,
     Value<String?>? exerciseId,
+    Value<String?>? sourceRoutineDayExerciseId,
     Value<String>? exerciseName,
+    Value<int>? targetSets,
+    Value<String>? targetReps,
+    Value<double?>? targetWeightKg,
+    Value<int?>? restSeconds,
     Value<String?>? notes,
     Value<int>? sequenceOrder,
     Value<DateTime>? createdAt,
@@ -4627,7 +4920,13 @@ class WorkoutSessionExercisesLocalCompanion
       id: id ?? this.id,
       sessionId: sessionId ?? this.sessionId,
       exerciseId: exerciseId ?? this.exerciseId,
+      sourceRoutineDayExerciseId:
+          sourceRoutineDayExerciseId ?? this.sourceRoutineDayExerciseId,
       exerciseName: exerciseName ?? this.exerciseName,
+      targetSets: targetSets ?? this.targetSets,
+      targetReps: targetReps ?? this.targetReps,
+      targetWeightKg: targetWeightKg ?? this.targetWeightKg,
+      restSeconds: restSeconds ?? this.restSeconds,
       notes: notes ?? this.notes,
       sequenceOrder: sequenceOrder ?? this.sequenceOrder,
       createdAt: createdAt ?? this.createdAt,
@@ -4651,8 +4950,25 @@ class WorkoutSessionExercisesLocalCompanion
     if (exerciseId.present) {
       map['exercise_id'] = Variable<String>(exerciseId.value);
     }
+    if (sourceRoutineDayExerciseId.present) {
+      map['source_routine_day_exercise_id'] = Variable<String>(
+        sourceRoutineDayExerciseId.value,
+      );
+    }
     if (exerciseName.present) {
       map['exercise_name'] = Variable<String>(exerciseName.value);
+    }
+    if (targetSets.present) {
+      map['target_sets'] = Variable<int>(targetSets.value);
+    }
+    if (targetReps.present) {
+      map['target_reps'] = Variable<String>(targetReps.value);
+    }
+    if (targetWeightKg.present) {
+      map['target_weight_kg'] = Variable<double>(targetWeightKg.value);
+    }
+    if (restSeconds.present) {
+      map['rest_seconds'] = Variable<int>(restSeconds.value);
     }
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
@@ -4687,7 +5003,12 @@ class WorkoutSessionExercisesLocalCompanion
           ..write('id: $id, ')
           ..write('sessionId: $sessionId, ')
           ..write('exerciseId: $exerciseId, ')
+          ..write('sourceRoutineDayExerciseId: $sourceRoutineDayExerciseId, ')
           ..write('exerciseName: $exerciseName, ')
+          ..write('targetSets: $targetSets, ')
+          ..write('targetReps: $targetReps, ')
+          ..write('targetWeightKg: $targetWeightKg, ')
+          ..write('restSeconds: $restSeconds, ')
           ..write('notes: $notes, ')
           ..write('sequenceOrder: $sequenceOrder, ')
           ..write('createdAt: $createdAt, ')
@@ -6685,6 +7006,7 @@ typedef $$RoutineDaysLocalTableCreateCompanionBuilder =
     RoutineDaysLocalCompanion Function({
       required String id,
       required String routineId,
+      Value<String> weekdayKey,
       required String title,
       Value<int> sequenceOrder,
       required DateTime createdAt,
@@ -6698,6 +7020,7 @@ typedef $$RoutineDaysLocalTableUpdateCompanionBuilder =
     RoutineDaysLocalCompanion Function({
       Value<String> id,
       Value<String> routineId,
+      Value<String> weekdayKey,
       Value<String> title,
       Value<int> sequenceOrder,
       Value<DateTime> createdAt,
@@ -6783,6 +7106,11 @@ class $$RoutineDaysLocalTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get weekdayKey => $composableBuilder(
+    column: $table.weekdayKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6886,6 +7214,11 @@ class $$RoutineDaysLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get weekdayKey => $composableBuilder(
+    column: $table.weekdayKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get title => $composableBuilder(
     column: $table.title,
     builder: (column) => ColumnOrderings(column),
@@ -6956,6 +7289,11 @@ class $$RoutineDaysLocalTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get weekdayKey => $composableBuilder(
+    column: $table.weekdayKey,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
@@ -7070,6 +7408,7 @@ class $$RoutineDaysLocalTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> routineId = const Value.absent(),
+                Value<String> weekdayKey = const Value.absent(),
                 Value<String> title = const Value.absent(),
                 Value<int> sequenceOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -7081,6 +7420,7 @@ class $$RoutineDaysLocalTableTableManager
               }) => RoutineDaysLocalCompanion(
                 id: id,
                 routineId: routineId,
+                weekdayKey: weekdayKey,
                 title: title,
                 sequenceOrder: sequenceOrder,
                 createdAt: createdAt,
@@ -7094,6 +7434,7 @@ class $$RoutineDaysLocalTableTableManager
               ({
                 required String id,
                 required String routineId,
+                Value<String> weekdayKey = const Value.absent(),
                 required String title,
                 Value<int> sequenceOrder = const Value.absent(),
                 required DateTime createdAt,
@@ -7105,6 +7446,7 @@ class $$RoutineDaysLocalTableTableManager
               }) => RoutineDaysLocalCompanion.insert(
                 id: id,
                 routineId: routineId,
+                weekdayKey: weekdayKey,
                 title: title,
                 sequenceOrder: sequenceOrder,
                 createdAt: createdAt,
@@ -8324,7 +8666,12 @@ typedef $$WorkoutSessionExercisesLocalTableCreateCompanionBuilder =
       required String id,
       required String sessionId,
       Value<String?> exerciseId,
+      Value<String?> sourceRoutineDayExerciseId,
       required String exerciseName,
+      Value<int> targetSets,
+      Value<String> targetReps,
+      Value<double?> targetWeightKg,
+      Value<int?> restSeconds,
       Value<String?> notes,
       Value<int> sequenceOrder,
       required DateTime createdAt,
@@ -8339,7 +8686,12 @@ typedef $$WorkoutSessionExercisesLocalTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> sessionId,
       Value<String?> exerciseId,
+      Value<String?> sourceRoutineDayExerciseId,
       Value<String> exerciseName,
+      Value<int> targetSets,
+      Value<String> targetReps,
+      Value<double?> targetWeightKg,
+      Value<int?> restSeconds,
       Value<String?> notes,
       Value<int> sequenceOrder,
       Value<DateTime> createdAt,
@@ -8445,8 +8797,33 @@ class $$WorkoutSessionExercisesLocalTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get sourceRoutineDayExerciseId => $composableBuilder(
+    column: $table.sourceRoutineDayExerciseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get exerciseName => $composableBuilder(
     column: $table.exerciseName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetReps => $composableBuilder(
+    column: $table.targetReps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get targetWeightKg => $composableBuilder(
+    column: $table.targetWeightKg,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8571,8 +8948,33 @@ class $$WorkoutSessionExercisesLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sourceRoutineDayExerciseId => $composableBuilder(
+    column: $table.sourceRoutineDayExerciseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get exerciseName => $composableBuilder(
     column: $table.exerciseName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetReps => $composableBuilder(
+    column: $table.targetReps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get targetWeightKg => $composableBuilder(
+    column: $table.targetWeightKg,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -8671,8 +9073,33 @@ class $$WorkoutSessionExercisesLocalTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
+  GeneratedColumn<String> get sourceRoutineDayExerciseId => $composableBuilder(
+    column: $table.sourceRoutineDayExerciseId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get exerciseName => $composableBuilder(
     column: $table.exerciseName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get targetSets => $composableBuilder(
+    column: $table.targetSets,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetReps => $composableBuilder(
+    column: $table.targetReps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get targetWeightKg => $composableBuilder(
+    column: $table.targetWeightKg,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get restSeconds => $composableBuilder(
+    column: $table.restSeconds,
     builder: (column) => column,
   );
 
@@ -8825,7 +9252,13 @@ class $$WorkoutSessionExercisesLocalTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> sessionId = const Value.absent(),
                 Value<String?> exerciseId = const Value.absent(),
+                Value<String?> sourceRoutineDayExerciseId =
+                    const Value.absent(),
                 Value<String> exerciseName = const Value.absent(),
+                Value<int> targetSets = const Value.absent(),
+                Value<String> targetReps = const Value.absent(),
+                Value<double?> targetWeightKg = const Value.absent(),
+                Value<int?> restSeconds = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<int> sequenceOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -8838,7 +9271,12 @@ class $$WorkoutSessionExercisesLocalTableTableManager
                 id: id,
                 sessionId: sessionId,
                 exerciseId: exerciseId,
+                sourceRoutineDayExerciseId: sourceRoutineDayExerciseId,
                 exerciseName: exerciseName,
+                targetSets: targetSets,
+                targetReps: targetReps,
+                targetWeightKg: targetWeightKg,
+                restSeconds: restSeconds,
                 notes: notes,
                 sequenceOrder: sequenceOrder,
                 createdAt: createdAt,
@@ -8853,7 +9291,13 @@ class $$WorkoutSessionExercisesLocalTableTableManager
                 required String id,
                 required String sessionId,
                 Value<String?> exerciseId = const Value.absent(),
+                Value<String?> sourceRoutineDayExerciseId =
+                    const Value.absent(),
                 required String exerciseName,
+                Value<int> targetSets = const Value.absent(),
+                Value<String> targetReps = const Value.absent(),
+                Value<double?> targetWeightKg = const Value.absent(),
+                Value<int?> restSeconds = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<int> sequenceOrder = const Value.absent(),
                 required DateTime createdAt,
@@ -8866,7 +9310,12 @@ class $$WorkoutSessionExercisesLocalTableTableManager
                 id: id,
                 sessionId: sessionId,
                 exerciseId: exerciseId,
+                sourceRoutineDayExerciseId: sourceRoutineDayExerciseId,
                 exerciseName: exerciseName,
+                targetSets: targetSets,
+                targetReps: targetReps,
+                targetWeightKg: targetWeightKg,
+                restSeconds: restSeconds,
                 notes: notes,
                 sequenceOrder: sequenceOrder,
                 createdAt: createdAt,

@@ -176,6 +176,18 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
     await _sync();
   }
 
+  Future<void> startWorkoutFromRoutineDay(String routineDayId) async {
+    final snapshot = await _repository.startSessionFromRoutineDay(
+      routineDayId: routineDayId,
+    );
+    state = ActiveWorkoutState(
+      session: snapshot.session,
+      exercises: snapshot.exercises,
+      sets: snapshot.sets,
+    );
+    await _sync();
+  }
+
   Future<void> cancelWorkout() async {
     final current = state;
     if (current == null) {

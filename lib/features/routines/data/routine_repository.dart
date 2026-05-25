@@ -3,9 +3,10 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/local/app_database.dart';
+import '../domain/entities/user_routine.dart';
+import '../domain/routine_weekdays.dart';
 import '../../workout/domain/entities/exercise.dart';
 import '../../workout/domain/exercise_catalog.dart';
-import '../domain/entities/user_routine.dart';
 
 class RoutineRepository {
   RoutineRepository(this._database, this._uuid);
@@ -47,23 +48,36 @@ class RoutineRepository {
     return (await _getActiveRoutine(userId))!;
   }
 
-  Future<void> addDay(String userId, String title) async {
+  Future<List<String>> getAvailableWeekdayKeys(String userId) async {
+    final routine = await getOrCreateActiveRoutine(userId);
+    final usedKeys = routine.days.map((day) => day.weekdayKey).toSet();
+    return orderedRoutineWeekdayKeys
+        .where((weekdayKey) => !usedKeys.contains(weekdayKey))
+        .toList();
+  }
+
+  Future<void> addDay(String userId, String weekdayKey, String title) async {
     final routine = await getOrCreateActiveRoutine(userId);
     final now = DateTime.now();
+    final normalizedWeekday = _normalizeWeekdayKey(weekdayKey);
+    final availableWeekdays = await getAvailableWeekdayKeys(userId);
 
-    await _database
-        .into(_database.routineDaysLocal)
-        .insert(
-          RoutineDaysLocalCompanion.insert(
-            id: _uuid.v4(),
-            routineId: routine.id,
-            title: title,
-            sequenceOrder: Value(routine.days.length),
-            createdAt: now,
-            updatedAt: now,
-            syncStatus: const Value(SyncStatuses.pendingCreate),
-          ),
-        );
+    if (!availableWeekdays.contains(normalizedWeekday)) {
+      throw StateError('weekdayKey is already in use');
+    }
+
+    await _database.into(_database.routineDaysLocal).insert(
+      RoutineDaysLocalCompanion.insert(
+        id: _uuid.v4(),
+        routineId: routine.id,
+        weekdayKey: Value(normalizedWeekday),
+        title: title,
+        sequenceOrder: Value(routine.days.length),
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: const Value(SyncStatuses.pendingCreate),
+      ),
+    );
   }
 
   Future<void> renameDay(String dayId, String title) async {
@@ -99,26 +113,22 @@ class RoutineRepository {
       throw ArgumentError('exerciseId is required when adding to a routine');
     }
 
-    await _database.transaction(() async {
-      await _database
-          .into(_database.routineDayExercisesLocal)
-          .insert(
-            RoutineDayExercisesLocalCompanion.insert(
-              id: _uuid.v4(),
-              routineDayId: dayId,
-              exerciseId: Value(exerciseId),
-              exerciseName: input.name,
-              targetSets: Value(input.sets),
-              targetReps: Value(input.reps),
-              targetWeightKg: Value(input.weightKg),
-              restSeconds: Value(input.restSeconds),
-              sequenceOrder: Value(existingCount),
-              createdAt: now,
-              updatedAt: now,
-              syncStatus: const Value(SyncStatuses.pendingCreate),
-            ),
-          );
-    });
+    await _database.into(_database.routineDayExercisesLocal).insert(
+      RoutineDayExercisesLocalCompanion.insert(
+        id: _uuid.v4(),
+        routineDayId: dayId,
+        exerciseId: Value(exerciseId),
+        exerciseName: input.name,
+        targetSets: Value(input.sets),
+        targetReps: const Value(''),
+        targetWeightKg: Value(input.weightKg),
+        restSeconds: Value(input.restSeconds),
+        sequenceOrder: Value(existingCount),
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: const Value(SyncStatuses.pendingCreate),
+      ),
+    );
   }
 
   Future<void> updateExercise(
@@ -131,7 +141,7 @@ class RoutineRepository {
     )..where((tbl) => tbl.id.equals(exerciseRowId))).write(
       RoutineDayExercisesLocalCompanion(
         targetSets: Value(input.sets),
-        targetReps: Value(input.reps),
+        targetReps: const Value(''),
         targetWeightKg: Value(input.weightKg),
         restSeconds: Value(input.restSeconds),
         updatedAt: Value(now),
@@ -165,21 +175,19 @@ class RoutineRepository {
     }
 
     final exerciseId = _uuid.v4();
-    await _database
-        .into(_database.exercisesLocal)
-        .insert(
-          ExercisesLocalCompanion.insert(
-            id: exerciseId,
-            createdBy: Value(userId),
-            name: normalizedName,
-            category: Value(normalizedCategory),
-            description: const Value(null),
-            isSystem: const Value(false),
-            createdAt: now,
-            updatedAt: now,
-            syncStatus: const Value(SyncStatuses.pendingCreate),
-          ),
-        );
+    await _database.into(_database.exercisesLocal).insert(
+      ExercisesLocalCompanion.insert(
+        id: exerciseId,
+        createdBy: Value(userId),
+        name: normalizedName,
+        category: Value(normalizedCategory),
+        description: const Value(null),
+        isSystem: const Value(false),
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: const Value(SyncStatuses.pendingCreate),
+      ),
+    );
 
     return Exercise(
       id: exerciseId,
@@ -242,6 +250,8 @@ class RoutineRepository {
       days.add(
         RoutineDayDraft(
           id: dayRow.id,
+          weekdayKey: dayRow.weekdayKey,
+          weekdayLabel: routineWeekdayLabel(dayRow.weekdayKey),
           title: dayRow.title,
           exercises: exerciseRows
               .map(
@@ -250,7 +260,6 @@ class RoutineRepository {
                   exerciseId: row.exerciseId ?? '',
                   name: row.exerciseName,
                   sets: row.targetSets,
-                  reps: row.targetReps,
                   weightKg: row.targetWeightKg ?? 0,
                   restSeconds: row.restSeconds ?? 0,
                 ),
@@ -276,144 +285,15 @@ class RoutineRepository {
     final routineId = _uuid.v4();
     final now = DateTime.now();
 
-    await _database.transaction(() async {
-      await _database
-          .into(_database.routinesLocal)
-          .insert(
-            RoutinesLocalCompanion.insert(
-              id: routineId,
-              userId: userId,
-              title: const Value('My Routine'),
-              createdAt: now,
-              updatedAt: now,
-            ),
-          );
-
-      final benchPressId = await _ensureExerciseReference(
-        userId,
-        name: 'Barbell Bench Press',
-        category: 'Chest',
-      );
-      final inclinePressId = await _ensureExerciseReference(
-        userId,
-        name: 'Incline Dumbbell Press',
-        category: 'Chest',
-      );
-      final deadliftId = await _ensureExerciseReference(
-        userId,
-        name: 'Deadlift',
-        category: 'Back',
-      );
-
-      final defaultDays = [
-        (
-          title: 'Day 1: Push',
-          exercises: [
-            RoutineExerciseInput(
-              exerciseId: benchPressId,
-              name: 'Barbell Bench Press',
-              sets: 4,
-              reps: '8-10',
-              weightKg: 85,
-              restSeconds: 90,
-            ),
-            RoutineExerciseInput(
-              exerciseId: inclinePressId,
-              name: 'Incline Dumbbell Press',
-              sets: 3,
-              reps: '10-12',
-              weightKg: 30,
-              restSeconds: 75,
-            ),
-          ],
-        ),
-        (
-          title: 'Day 2: Pull',
-          exercises: [
-            RoutineExerciseInput(
-              exerciseId: deadliftId,
-              name: 'Deadlift',
-              sets: 3,
-              reps: '5',
-              weightKg: 140,
-              restSeconds: 120,
-            ),
-          ],
-        ),
-      ];
-
-      for (var dayIndex = 0; dayIndex < defaultDays.length; dayIndex += 1) {
-        final dayId = _uuid.v4();
-        final day = defaultDays[dayIndex];
-
-        await _database
-            .into(_database.routineDaysLocal)
-            .insert(
-              RoutineDaysLocalCompanion.insert(
-                id: dayId,
-                routineId: routineId,
-                title: day.title,
-                sequenceOrder: Value(dayIndex),
-                createdAt: now,
-                updatedAt: now,
-              ),
-            );
-
-        for (
-          var exerciseIndex = 0;
-          exerciseIndex < day.exercises.length;
-          exerciseIndex += 1
-        ) {
-          final exercise = day.exercises[exerciseIndex];
-
-          await _database
-              .into(_database.routineDayExercisesLocal)
-              .insert(
-                RoutineDayExercisesLocalCompanion.insert(
-                  id: _uuid.v4(),
-                  routineDayId: dayId,
-                  exerciseId: Value(exercise.exerciseId),
-                  exerciseName: exercise.name,
-                  targetSets: Value(exercise.sets),
-                  targetReps: Value(exercise.reps),
-                  targetWeightKg: Value(exercise.weightKg),
-                  restSeconds: Value(exercise.restSeconds),
-                  sequenceOrder: Value(exerciseIndex),
-                  createdAt: now,
-                  updatedAt: now,
-                ),
-              );
-        }
-      }
-    });
-  }
-
-  Future<String> _ensureExerciseReference(
-    String userId, {
-    required String name,
-    required String category,
-  }) async {
-    final normalizedCategory = normalizeExerciseCategory(category);
-    final matches =
-        await (_database.select(_database.exercisesLocal)..where(
-              (tbl) =>
-                  tbl.deletedAt.isNull() &
-                  tbl.category.equals(normalizedCategory) &
-                  (tbl.createdBy.isNull() | tbl.createdBy.equals(userId)),
-            ))
-            .get();
-
-    for (final exercise in matches) {
-      if (exercise.name.toLowerCase() == name.toLowerCase()) {
-        return exercise.id;
-      }
-    }
-
-    return (await createExercise(
-      userId: userId,
-      name: name,
-      category: normalizedCategory,
-    )).id;
+    await _database.into(_database.routinesLocal).insert(
+      RoutinesLocalCompanion.insert(
+        id: routineId,
+        userId: userId,
+        title: const Value('My Routine'),
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
   }
 
   Exercise _mapExercise(ExercisesLocalData row) {
@@ -425,5 +305,13 @@ class RoutineRepository {
       createdBy: row.createdBy,
       createdAt: row.createdAt,
     );
+  }
+
+  String _normalizeWeekdayKey(String weekdayKey) {
+    final normalized = weekdayKey.trim().toLowerCase();
+    if (!orderedRoutineWeekdayKeys.contains(normalized)) {
+      throw ArgumentError('Invalid weekday key: $weekdayKey');
+    }
+    return normalized;
   }
 }

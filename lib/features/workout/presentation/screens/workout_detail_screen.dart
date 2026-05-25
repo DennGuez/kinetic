@@ -213,15 +213,25 @@ class _ExerciseCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(activeWorkoutProvider.notifier);
     final exerciseName = sessionExercise.exercise?.name ?? 'Exercise';
-    final previousSet = sets.isNotEmpty ? sets.first : null;
+    final previousSet = sessionExercise.previousBestSet;
     final activeSetIndex = sets.indexWhere((set) => !set.isCompleted);
+    final prescription = _buildPrescriptionSummary(sessionExercise);
+    final isExerciseCompleted = sessionExercise.isCompleted;
+    final previousLabel = _buildPreviousLabel(
+      previousSet: previousSet,
+      fallbackWeightKg: sessionExercise.targetWeightKg,
+    );
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: isExerciseCompleted
+              ? AppColors.primaryFixed.withValues(alpha: 0.45)
+              : AppColors.outlineVariant.withValues(alpha: 0.3),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -246,24 +256,52 @@ class _ExerciseCard extends ConsumerWidget {
                         color: AppColors.primary,
                       ),
                     ),
+                    if (isExerciseCompleted) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryFixed.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'COMPLETED',
+                          style: AppTypography.labelBold.copyWith(
+                            color: AppColors.primaryFixed,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     Text(
-                      previousSet == null
-                          ? 'Previous: No sets logged yet'
-                          : 'Previous: ${_formatWeight(previousSet.weight)}kg x ${previousSet.reps}',
+                      previousLabel,
                       style: AppTypography.bodySm.copyWith(
                         color: AppColors.surfaceTint,
                       ),
                     ),
+                    if (prescription != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        prescription,
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: () {},
-                icon: const Icon(
-                  Icons.more_horiz,
-                  color: AppColors.onSurfaceVariant,
-                ),
+              Icon(
+                isExerciseCompleted
+                    ? Icons.check_circle_rounded
+                    : Icons.fitness_center,
+                color: isExerciseCompleted
+                    ? AppColors.primaryFixed
+                    : AppColors.onSurfaceVariant,
               ),
             ],
           ),
@@ -658,4 +696,41 @@ String _formatWeight(double weight) {
     return weight.toInt().toString();
   }
   return weight.toStringAsFixed(1);
+}
+
+String? _buildPrescriptionSummary(SessionExercise sessionExercise) {
+  if (sessionExercise.targetSets <= 0 &&
+      sessionExercise.targetWeightKg == null &&
+      sessionExercise.restSeconds == null) {
+    return null;
+  }
+
+  final parts = <String>[];
+  if (sessionExercise.targetSets > 0) {
+    parts.add('${sessionExercise.targetSets} sets');
+  }
+  if (sessionExercise.targetWeightKg != null) {
+    parts.add('${_formatWeight(sessionExercise.targetWeightKg!)}kg');
+  }
+  if (sessionExercise.restSeconds != null) {
+    parts.add('${sessionExercise.restSeconds}s rest');
+  }
+
+  if (parts.isEmpty) {
+    return null;
+  }
+  return 'Planned: ${parts.join(' · ')}';
+}
+
+String _buildPreviousLabel({
+  required WorkoutSet? previousSet,
+  required double? fallbackWeightKg,
+}) {
+  if (previousSet != null) {
+    return 'Previous: ${_formatWeight(previousSet.weight)}kg x ${previousSet.reps}';
+  }
+  if (fallbackWeightKg != null && fallbackWeightKg > 0) {
+    return 'Previous: Start at ${_formatWeight(fallbackWeightKg)}kg';
+  }
+  return 'Previous: No workout history yet';
 }

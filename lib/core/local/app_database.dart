@@ -78,6 +78,7 @@ class RoutinesLocal extends Table {
 class RoutineDaysLocal extends Table {
   TextColumn get id => text()();
   TextColumn get routineId => text().references(RoutinesLocal, #id)();
+  TextColumn get weekdayKey => text().withDefault(const Constant('monday'))();
   TextColumn get title => text()();
   IntColumn get sequenceOrder => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
@@ -137,7 +138,12 @@ class WorkoutSessionExercisesLocal extends Table {
   TextColumn get sessionId => text().references(WorkoutSessionsLocal, #id)();
   TextColumn get exerciseId =>
       text().nullable().references(ExercisesLocal, #id)();
+  TextColumn get sourceRoutineDayExerciseId => text().nullable()();
   TextColumn get exerciseName => text()();
+  IntColumn get targetSets => integer().withDefault(const Constant(0))();
+  TextColumn get targetReps => text().withDefault(const Constant(''))();
+  RealColumn get targetWeightKg => real().nullable()();
+  IntColumn get restSeconds => integer().nullable()();
   TextColumn get notes => text().nullable()();
   IntColumn get sequenceOrder => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
@@ -186,5 +192,55 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.addColumn(
+          routineDaysLocal,
+          routineDaysLocal.weekdayKey as GeneratedColumn<Object>,
+        );
+        await migrator.addColumn(
+          workoutSessionExercisesLocal,
+          workoutSessionExercisesLocal.sourceRoutineDayExerciseId
+              as GeneratedColumn<Object>,
+        );
+        await migrator.addColumn(
+          workoutSessionExercisesLocal,
+          workoutSessionExercisesLocal.targetSets as GeneratedColumn<Object>,
+        );
+        await migrator.addColumn(
+          workoutSessionExercisesLocal,
+          workoutSessionExercisesLocal.targetReps as GeneratedColumn<Object>,
+        );
+        await migrator.addColumn(
+          workoutSessionExercisesLocal,
+          workoutSessionExercisesLocal.targetWeightKg as GeneratedColumn<Object>,
+        );
+        await migrator.addColumn(
+          workoutSessionExercisesLocal,
+          workoutSessionExercisesLocal.restSeconds as GeneratedColumn<Object>,
+        );
+
+        await customStatement('''
+          update routine_days_local
+          set weekday_key = case (sequence_order % 7)
+            when 0 then 'monday'
+            when 1 then 'tuesday'
+            when 2 then 'wednesday'
+            when 3 then 'thursday'
+            when 4 then 'friday'
+            when 5 then 'saturday'
+            else 'sunday'
+          end
+          where weekday_key is null or weekday_key = '';
+        ''');
+      }
+    },
+  );
 }
