@@ -10,6 +10,7 @@ import '../../../../core/sync/sync_queue.dart';
 import '../../domain/exercise_catalog.dart';
 import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
+import '../../domain/entities/exercise_history_entry.dart';
 import '../../domain/entities/session_exercise.dart';
 import '../../domain/entities/workout_session.dart';
 import '../../domain/entities/workout_set.dart';
@@ -99,6 +100,29 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     return (() async* {
       yield await getWorkoutSnapshot(sessionId);
       yield* updates.asyncMap((_) => getWorkoutSnapshot(sessionId));
+    })();
+  }
+
+  Stream<List<ExerciseHistoryEntry>> watchExerciseHistory(String exerciseId) {
+    final updates = StreamGroup.merge<void>([
+      _database
+          .tableUpdates(
+            TableUpdateQuery.onTable(_database.workoutSessionsLocal),
+          )
+          .map((_) {}),
+      _database
+          .tableUpdates(
+            TableUpdateQuery.onTable(_database.workoutSessionExercisesLocal),
+          )
+          .map((_) {}),
+      _database
+          .tableUpdates(TableUpdateQuery.onTable(_database.workoutSetsLocal))
+          .map((_) {}),
+    ]);
+
+    return (() async* {
+      yield await getExerciseHistory(exerciseId);
+      yield* updates.asyncMap((_) => getExerciseHistory(exerciseId));
     })();
   }
 
@@ -258,6 +282,88 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     return rows.map(_mapWorkoutSession).toList();
   }
 
+  Future<List<ExerciseHistoryEntry>> getExerciseHistory(String exerciseId) async {
+    final userId = _currentUserId;
+    if (userId == null || exerciseId.isEmpty) {
+      return const [];
+    }
+
+    final historyRows =
+        await (_database.select(_database.workoutSessionExercisesLocal).join([
+              innerJoin(
+                _database.workoutSessionsLocal,
+                _database.workoutSessionsLocal.id.equalsExp(
+                  _database.workoutSessionExercisesLocal.sessionId,
+                ),
+              ),
+            ])
+              ..where(
+                _database.workoutSessionExercisesLocal.exerciseId.equals(
+                  exerciseId,
+                ) &
+                    _database.workoutSessionExercisesLocal.deletedAt.isNull() &
+                    _database.workoutSessionsLocal.userId.equals(userId) &
+                    _database.workoutSessionsLocal.completedAt.isNotNull() &
+                    _database.workoutSessionsLocal.deletedAt.isNull(),
+              )
+              ..orderBy([
+                OrderingTerm.desc(_database.workoutSessionsLocal.completedAt),
+                OrderingTerm.desc(_database.workoutSessionsLocal.startedAt),
+              ]))
+            .get();
+
+    final entries = <ExerciseHistoryEntry>[];
+    for (final row in historyRows) {
+      final sessionRow = row.readTable(_database.workoutSessionsLocal);
+      final sessionExerciseRow = row.readTable(
+        _database.workoutSessionExercisesLocal,
+      );
+      final setRows =
+          await (_database.select(_database.workoutSetsLocal)
+                ..where(
+                  (tbl) =>
+                      tbl.sessionExerciseId.equals(sessionExerciseRow.id) &
+                      tbl.deletedAt.isNull(),
+                )
+                ..orderBy([(tbl) => OrderingTerm.asc(tbl.sequenceOrder)]))
+              .get();
+      final mappedSets = setRows.map(_mapWorkoutSet).toList();
+      final bestSet = mappedSets.isEmpty
+          ? null
+          : (List<WorkoutSet>.from(mappedSets)
+                ..sort((a, b) {
+                  final weightOrder = b.weight.compareTo(a.weight);
+                  if (weightOrder != 0) {
+                    return weightOrder;
+                  }
+                  final repsOrder = b.reps.compareTo(a.reps);
+                  if (repsOrder != 0) {
+                    return repsOrder;
+                  }
+                  return a.sequenceOrder.compareTo(b.sequenceOrder);
+                }))
+              .first;
+
+      entries.add(
+        ExerciseHistoryEntry(
+          sessionId: sessionRow.id,
+          sessionName: sessionRow.name,
+          exerciseId: exerciseId,
+          exerciseName: sessionExerciseRow.exerciseName,
+          completedAt: sessionRow.completedAt!,
+          sets: mappedSets,
+          bestSet: bestSet,
+          totalVolume: mappedSets.fold(
+            0,
+            (sum, set) => sum + (set.weight * set.reps),
+          ),
+        ),
+      );
+    }
+
+    return entries;
+  }
+
   @override
   Future<WorkoutSession> startSession({required String name}) async {
     final userId = _currentUserId;
@@ -338,10 +444,12 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
 
       for (final row in routineExerciseRows) {
         final sessionExerciseId = _uuid.v4();
-        final previousBestSet = row.exerciseId == null
+        final previousSessionSets = row.exerciseId == null
+            ? const <WorkoutSet>[]
+            : await _getLastCompletedSessionSetsForExercise(row.exerciseId!);
+        final fallbackSet = previousSessionSets.isEmpty
             ? null
-            : await _getPreviousBestSetForExercise(row.exerciseId!);
-        final seededWeight = previousBestSet?.weight ?? row.targetWeightKg ?? 0;
+            : previousSessionSets.last;
         final seededSetCount = row.targetSets <= 0 ? 1 : row.targetSets;
 
         await _database.into(_database.workoutSessionExercisesLocal).insert(
@@ -362,12 +470,15 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
         );
 
         for (var index = 0; index < seededSetCount; index++) {
+          final seededSet = previousSessionSets.length > index
+              ? previousSessionSets[index]
+              : fallbackSet;
           await _database.into(_database.workoutSetsLocal).insert(
             WorkoutSetsLocalCompanion.insert(
               id: _uuid.v4(),
               sessionExerciseId: sessionExerciseId,
-              weight: Value(seededWeight),
-              reps: const Value(0),
+              weight: Value(seededSet?.weight ?? row.targetWeightKg ?? 0),
+              reps: Value(seededSet?.reps ?? 0),
               sequenceOrder: Value(index),
               createdAt: now,
               updatedAt: now,
@@ -644,11 +755,14 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
 
         if (existing == null) {
           final sessionExerciseId = _uuid.v4();
-          final previousBestSet = routineExercise.exerciseId == null
+          final previousSessionSets = routineExercise.exerciseId == null
+              ? const <WorkoutSet>[]
+              : await _getLastCompletedSessionSetsForExercise(
+                  routineExercise.exerciseId!,
+                );
+          final fallbackSet = previousSessionSets.isEmpty
               ? null
-              : await _getPreviousBestSetForExercise(routineExercise.exerciseId!);
-          final seededWeight =
-              previousBestSet?.weight ?? routineExercise.targetWeightKg ?? 0;
+              : previousSessionSets.last;
           final seededSetCount = routineExercise.targetSets <= 0
               ? 1
               : routineExercise.targetSets;
@@ -672,12 +786,17 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
           );
 
           for (var index = 0; index < seededSetCount; index++) {
+            final seededSet = previousSessionSets.length > index
+                ? previousSessionSets[index]
+                : fallbackSet;
             await _database.into(_database.workoutSetsLocal).insert(
               WorkoutSetsLocalCompanion.insert(
                 id: _uuid.v4(),
                 sessionExerciseId: sessionExerciseId,
-                weight: Value(seededWeight),
-                reps: const Value(0),
+                weight: Value(
+                  seededSet?.weight ?? routineExercise.targetWeightKg ?? 0,
+                ),
+                reps: Value(seededSet?.reps ?? 0),
                 sequenceOrder: Value(index),
                 createdAt: now,
                 updatedAt: now,
@@ -718,19 +837,27 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
             : routineExercise.targetSets;
 
         if (existingSets.length < desiredSetCount) {
-          final previousBestSet = routineExercise.exerciseId == null
+          final previousSessionSets = routineExercise.exerciseId == null
+              ? const <WorkoutSet>[]
+              : await _getLastCompletedSessionSetsForExercise(
+                  routineExercise.exerciseId!,
+                );
+          final fallbackSet = previousSessionSets.isEmpty
               ? null
-              : await _getPreviousBestSetForExercise(routineExercise.exerciseId!);
-          final seededWeight =
-              previousBestSet?.weight ?? routineExercise.targetWeightKg ?? 0;
+              : previousSessionSets.last;
 
           for (var index = existingSets.length; index < desiredSetCount; index++) {
+            final seededSet = previousSessionSets.length > index
+                ? previousSessionSets[index]
+                : fallbackSet;
             await _database.into(_database.workoutSetsLocal).insert(
               WorkoutSetsLocalCompanion.insert(
                 id: _uuid.v4(),
                 sessionExerciseId: existing.id,
-                weight: Value(seededWeight),
-                reps: const Value(0),
+                weight: Value(
+                  seededSet?.weight ?? routineExercise.targetWeightKg ?? 0,
+                ),
+                reps: Value(seededSet?.reps ?? 0),
                 sequenceOrder: Value(index),
                 createdAt: now,
                 updatedAt: now,
@@ -871,6 +998,63 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     }
 
     return _mapWorkoutSet(setRows.first);
+  }
+
+  Future<List<WorkoutSet>> _getLastCompletedSessionSetsForExercise(
+    String exerciseId,
+  ) async {
+    final userId = _currentUserId;
+    if (userId == null) {
+      return const [];
+    }
+
+    final previousSessionExerciseRows =
+        await (_database.select(_database.workoutSessionExercisesLocal).join([
+              innerJoin(
+                _database.workoutSessionsLocal,
+                _database.workoutSessionsLocal.id.equalsExp(
+                  _database.workoutSessionExercisesLocal.sessionId,
+                ),
+              ),
+            ])
+              ..where(
+                _database.workoutSessionExercisesLocal.exerciseId.equals(
+                  exerciseId,
+                ) &
+                    _database.workoutSessionExercisesLocal.deletedAt.isNull() &
+                    _database.workoutSessionsLocal.userId.equals(userId) &
+                    _database.workoutSessionsLocal.completedAt.isNotNull() &
+                    _database.workoutSessionsLocal.deletedAt.isNull(),
+              )
+              ..orderBy([
+                OrderingTerm.desc(_database.workoutSessionsLocal.completedAt),
+                OrderingTerm.desc(_database.workoutSessionsLocal.startedAt),
+                OrderingTerm.asc(
+                  _database.workoutSessionExercisesLocal.sequenceOrder,
+                ),
+              ])
+              ..limit(1))
+            .get();
+
+    if (previousSessionExerciseRows.isEmpty) {
+      return const [];
+    }
+
+    final previousSessionExerciseRow = previousSessionExerciseRows.first.readTable(
+      _database.workoutSessionExercisesLocal,
+    );
+
+    final setRows =
+        await (_database.select(_database.workoutSetsLocal)
+              ..where(
+                (tbl) =>
+                    tbl.sessionExerciseId.equals(previousSessionExerciseRow.id) &
+                    tbl.deletedAt.isNull(),
+              )
+              ..orderBy([(tbl) => OrderingTerm.asc(tbl.sequenceOrder)]))
+            .get();
+
+    return setRows.map(_mapWorkoutSet).toList();
   }
 
   Future<void> _normalizeActiveSessions(String userId) async {

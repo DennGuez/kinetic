@@ -278,6 +278,8 @@ class _ExerciseCard extends ConsumerWidget {
     final notifier = ref.read(activeWorkoutProvider.notifier);
     final repository = ref.read(workoutRepositoryProvider);
     final exerciseName = sessionExercise.exercise?.name ?? 'Exercise';
+    final exerciseId = sessionExercise.exerciseId;
+    final canOpenHistory = exerciseId.isNotEmpty;
     final previousSet = sessionExercise.previousBestSet;
     final activeSetIndex = isCompletedSession
         ? -1
@@ -330,12 +332,18 @@ class _ExerciseCard extends ConsumerWidget {
                 ),
               ),
               IconButton(
-                onPressed: () {},
+                onPressed: canOpenHistory
+                    ? () => context.push(
+                        '/exercise-history?exerciseId=${Uri.encodeComponent(exerciseId)}&exerciseName=${Uri.encodeComponent(exerciseName)}',
+                      )
+                    : null,
                 padding: const EdgeInsets.only(bottom: 8, left: 8),
                 constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_horiz,
-                  color: AppColors.onSurfaceVariant,
+                  color: canOpenHistory
+                      ? AppColors.onSurfaceVariant
+                      : AppColors.outlineVariant,
                 ),
               ),
             ],

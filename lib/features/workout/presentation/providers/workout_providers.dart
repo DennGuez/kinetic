@@ -9,6 +9,7 @@ import '../../../routines/presentation/providers/routine_providers.dart';
 import '../../data/repositories/offline_first_workout_repository.dart';
 import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
+import '../../domain/entities/exercise_history_entry.dart';
 import '../../domain/entities/session_exercise.dart';
 import '../../domain/entities/workout_session.dart';
 import '../../domain/entities/workout_set.dart';
@@ -174,9 +175,7 @@ Map<String, WorkoutSession> _latestCompletedSessionsByRoutineDayThisWeek(
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final monday = today.subtract(Duration(days: now.weekday - 1));
-  final sunday = monday.add(
-    const Duration(days: 6, hours: 23, minutes: 59, seconds: 59),
-  );
+  final nextMonday = monday.add(const Duration(days: 7));
 
   final sessionsThisWeek = sessions.where((session) {
     final completedAt = session.completedAt;
@@ -184,8 +183,8 @@ Map<String, WorkoutSession> _latestCompletedSessionsByRoutineDayThisWeek(
         session.routineDayId != null &&
         (allowedRoutineDayIds == null ||
             allowedRoutineDayIds.contains(session.routineDayId)) &&
-        completedAt.isAfter(monday) &&
-        completedAt.isBefore(sunday);
+        !completedAt.isBefore(monday) &&
+        completedAt.isBefore(nextMonday);
   }).toList()
     ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
 
@@ -440,6 +439,12 @@ final workoutSessionSnapshotProvider =
           sets: snapshot.sets,
         );
       });
+    });
+
+final exerciseHistoryProvider =
+    StreamProvider.family<List<ExerciseHistoryEntry>, String>((ref, exerciseId) {
+      final repository = ref.watch(workoutRepositoryProvider);
+      return repository.watchExerciseHistory(exerciseId);
     });
 
 enum WeeklyWorkoutCardState { completed, current, pending }

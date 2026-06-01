@@ -210,7 +210,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/exercise-history',
         pageBuilder: (context, state) => _buildDetailPage(
           state: state,
-          child: const RoutinesScreen(),
+          child: RoutinesScreen(
+            exerciseId: state.uri.queryParameters['exerciseId'],
+            exerciseName: state.uri.queryParameters['exerciseName'],
+          ),
         ),
       ),
     ],

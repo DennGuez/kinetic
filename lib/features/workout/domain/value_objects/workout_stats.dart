@@ -36,11 +36,8 @@ class WorkoutStats {
     int weeklyTarget = 5,
   }) {
     final now = DateTime.now();
+    final weekRange = _currentWeekRange(now);
     final today = DateTime(now.year, now.month, now.day);
-    final monday = today.subtract(Duration(days: now.weekday - 1));
-    final sunday = monday.add(
-      const Duration(days: 6, hours: 23, minutes: 59, seconds: 59),
-    );
 
     final completedSessions = sessions
         .where((session) => session.completedAt != null)
@@ -49,7 +46,7 @@ class WorkoutStats {
 
     final completedThisWeek = completedSessions.where((session) {
       final completedAt = session.completedAt!;
-      return completedAt.isAfter(monday) && completedAt.isBefore(sunday);
+      return _isWithinWeek(completedAt, weekRange);
     }).length;
 
     final streakDates = <DateTime>{};
@@ -83,4 +80,19 @@ class WorkoutStats {
       weeklyTarget: normalizedWeeklyTarget,
     );
   }
+}
+
+({DateTime start, DateTime endExclusive}) _currentWeekRange(DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  final monday = today.subtract(Duration(days: now.weekday - 1));
+  final nextMonday = monday.add(const Duration(days: 7));
+  return (start: monday, endExclusive: nextMonday);
+}
+
+bool _isWithinWeek(
+  DateTime value,
+  ({DateTime start, DateTime endExclusive}) weekRange,
+) {
+  return !value.isBefore(weekRange.start) &&
+      value.isBefore(weekRange.endExclusive);
 }

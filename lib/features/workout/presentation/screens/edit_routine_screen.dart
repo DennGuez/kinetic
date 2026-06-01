@@ -67,8 +67,10 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                         onRemoveExercise: (exercise) {
                           _removeExercise(day, exercise);
                         },
-                        onOpenExercise: (_) {
-                          context.push('/exercise-history');
+                        onOpenExercise: (exercise) {
+                          context.push(
+                            '/exercise-history?exerciseId=${Uri.encodeComponent(exercise.exerciseId)}&exerciseName=${Uri.encodeComponent(exercise.name)}',
+                          );
                         },
                       ),
                       if (day != routine.days.last) const SizedBox(height: 16),
