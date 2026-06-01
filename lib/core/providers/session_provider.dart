@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../local/app_database.dart';
+import 'database_provider.dart';
 import 'supabase_provider.dart';
 
 final authStateProvider = StreamProvider<AuthState>((ref) {
@@ -16,15 +18,18 @@ final currentUserProvider = Provider<User?>((ref) {
 
 final sessionControllerProvider = Provider<SessionController>((ref) {
   final supabase = ref.watch(supabaseProvider);
-  return SessionController(supabase);
+  final database = ref.watch(appDatabaseProvider);
+  return SessionController(supabase, database);
 });
 
 class SessionController {
-  SessionController(this._supabase);
+  SessionController(this._supabase, this._database);
 
   final SupabaseClient _supabase;
+  final AppDatabase _database;
 
-  Future<void> signOut() {
-    return _supabase.auth.signOut();
+  Future<void> signOut() async {
+    await _database.clearUserData();
+    await _supabase.auth.signOut();
   }
 }

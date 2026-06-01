@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:async/async.dart';
 import 'package:drift/drift.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/local/app_database.dart';
+import '../../../../core/sync/sync_queue.dart';
 import '../../domain/exercise_catalog.dart';
 import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
@@ -73,6 +76,32 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     })();
   }
 
+  Stream<ActiveWorkoutSnapshot?> watchWorkoutSnapshot(String sessionId) {
+    final updates = StreamGroup.merge<void>([
+      _database
+          .tableUpdates(
+            TableUpdateQuery.onTable(_database.workoutSessionsLocal),
+          )
+          .map((_) {}),
+      _database
+          .tableUpdates(
+            TableUpdateQuery.onTable(_database.workoutSessionExercisesLocal),
+          )
+          .map((_) {}),
+      _database
+          .tableUpdates(TableUpdateQuery.onTable(_database.workoutSetsLocal))
+          .map((_) {}),
+      _database
+          .tableUpdates(TableUpdateQuery.onTable(_database.exercisesLocal))
+          .map((_) {}),
+    ]);
+
+    return (() async* {
+      yield await getWorkoutSnapshot(sessionId);
+      yield* updates.asyncMap((_) => getWorkoutSnapshot(sessionId));
+    })();
+  }
+
   Future<ActiveWorkoutSnapshot?> getActiveWorkout() async {
     final userId = _currentUserId;
     if (userId == null) {
@@ -99,6 +128,25 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
       return null;
     }
 
+    return _buildWorkoutSnapshotFromSessionRow(sessionRow);
+  }
+
+  Future<ActiveWorkoutSnapshot?> getWorkoutSnapshot(String sessionId) async {
+    final sessionRow =
+        await (_database.select(_database.workoutSessionsLocal)..where(
+              (tbl) => tbl.id.equals(sessionId) & tbl.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (sessionRow == null) {
+      return null;
+    }
+
+    return _buildWorkoutSnapshotFromSessionRow(sessionRow);
+  }
+
+  Future<ActiveWorkoutSnapshot> _buildWorkoutSnapshotFromSessionRow(
+    WorkoutSessionsLocalData sessionRow,
+  ) async {
     final session = _mapWorkoutSession(sessionRow);
     final exerciseRows =
         await (_database.select(_database.workoutSessionExercisesLocal)
@@ -162,13 +210,6 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
   }
 
   Future<void> seedExercisesIfEmpty() async {
-    final existing = await (_database.select(
-      _database.exercisesLocal,
-    )..limit(1)).getSingleOrNull();
-    if (existing != null) {
-      return;
-    }
-
     final now = DateTime.now();
 
     await _database.batch((batch) {
@@ -176,7 +217,7 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
         batch.insert(
           _database.exercisesLocal,
           ExercisesLocalCompanion.insert(
-            id: _uuid.v4(),
+            id: exercise.id,
             name: exercise.name,
             category: Value(exercise.category),
             isSystem: const Value(true),
@@ -361,6 +402,11 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
       ),
     );
 
+    await _enqueueUniqueSyncOperation(
+      operation: SyncOperations.uploadCompletedWorkout,
+      entityId: sessionId,
+    );
+
     final session = await (_database.select(
       _database.workoutSessionsLocal,
     )..where((tbl) => tbl.id.equals(sessionId))).getSingle();
@@ -369,6 +415,18 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<void> deleteSession(String sessionId) async {
+    final session =
+        await (_database.select(_database.workoutSessionsLocal)..where(
+              (tbl) => tbl.id.equals(sessionId),
+            ))
+            .getSingleOrNull();
+    if (session != null && session.completedAt != null) {
+      await _enqueueUniqueSyncOperation(
+        operation: SyncOperations.deleteCompletedWorkout,
+        entityId: session.id,
+      );
+    }
+
     await _markSessionTreeDeleted(sessionId);
   }
 
@@ -533,6 +591,189 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     );
   }
 
+  Future<void> syncRoutineDayToActiveSession(String routineDayId) async {
+    final userId = _currentUserId;
+    if (userId == null) {
+      return;
+    }
+
+    final session =
+        await (_database.select(_database.workoutSessionsLocal)..where(
+              (tbl) =>
+                  tbl.userId.equals(userId) &
+                  tbl.routineDayId.equals(routineDayId) &
+                  tbl.completedAt.isNull() &
+                  tbl.deletedAt.isNull(),
+            ))
+            .getSingleOrNull();
+    if (session == null) {
+      return;
+    }
+
+    final now = DateTime.now();
+    final routineExerciseRows =
+        await (_database.select(_database.routineDayExercisesLocal)
+              ..where(
+                (tbl) =>
+                    tbl.routineDayId.equals(routineDayId) &
+                    tbl.deletedAt.isNull(),
+              )
+              ..orderBy([(tbl) => OrderingTerm.asc(tbl.sequenceOrder)]))
+            .get();
+    final sessionExerciseRows =
+        await (_database.select(_database.workoutSessionExercisesLocal)
+              ..where(
+                (tbl) =>
+                    tbl.sessionId.equals(session.id) & tbl.deletedAt.isNull(),
+              )
+              ..orderBy([(tbl) => OrderingTerm.asc(tbl.sequenceOrder)]))
+            .get();
+
+    final routineById = {
+      for (final exercise in routineExerciseRows) exercise.id: exercise,
+    };
+    final sessionBySourceId = {
+      for (final exercise in sessionExerciseRows)
+        if (exercise.sourceRoutineDayExerciseId != null)
+          exercise.sourceRoutineDayExerciseId!: exercise,
+    };
+
+    await _database.transaction(() async {
+      for (final routineExercise in routineExerciseRows) {
+        final existing = sessionBySourceId[routineExercise.id];
+
+        if (existing == null) {
+          final sessionExerciseId = _uuid.v4();
+          final previousBestSet = routineExercise.exerciseId == null
+              ? null
+              : await _getPreviousBestSetForExercise(routineExercise.exerciseId!);
+          final seededWeight =
+              previousBestSet?.weight ?? routineExercise.targetWeightKg ?? 0;
+          final seededSetCount = routineExercise.targetSets <= 0
+              ? 1
+              : routineExercise.targetSets;
+
+          await _database.into(_database.workoutSessionExercisesLocal).insert(
+            WorkoutSessionExercisesLocalCompanion.insert(
+              id: sessionExerciseId,
+              sessionId: session.id,
+              exerciseId: Value(routineExercise.exerciseId),
+              sourceRoutineDayExerciseId: Value(routineExercise.id),
+              exerciseName: routineExercise.exerciseName,
+              targetSets: Value(routineExercise.targetSets),
+              targetReps: Value(routineExercise.targetReps),
+              targetWeightKg: Value(routineExercise.targetWeightKg),
+              restSeconds: Value(routineExercise.restSeconds),
+              sequenceOrder: Value(routineExercise.sequenceOrder),
+              createdAt: now,
+              updatedAt: now,
+              syncStatus: const Value(SyncStatuses.pendingUpdate),
+            ),
+          );
+
+          for (var index = 0; index < seededSetCount; index++) {
+            await _database.into(_database.workoutSetsLocal).insert(
+              WorkoutSetsLocalCompanion.insert(
+                id: _uuid.v4(),
+                sessionExerciseId: sessionExerciseId,
+                weight: Value(seededWeight),
+                reps: const Value(0),
+                sequenceOrder: Value(index),
+                createdAt: now,
+                updatedAt: now,
+                syncStatus: const Value(SyncStatuses.pendingUpdate),
+              ),
+            );
+          }
+          continue;
+        }
+
+        await (_database.update(
+          _database.workoutSessionExercisesLocal,
+        )..where((tbl) => tbl.id.equals(existing.id))).write(
+          WorkoutSessionExercisesLocalCompanion(
+            exerciseId: Value(routineExercise.exerciseId),
+            exerciseName: Value(routineExercise.exerciseName),
+            targetSets: Value(routineExercise.targetSets),
+            targetReps: Value(routineExercise.targetReps),
+            targetWeightKg: Value(routineExercise.targetWeightKg),
+            restSeconds: Value(routineExercise.restSeconds),
+            sequenceOrder: Value(routineExercise.sequenceOrder),
+            updatedAt: Value(now),
+            syncStatus: const Value(SyncStatuses.pendingUpdate),
+          ),
+        );
+
+        final existingSets =
+            await (_database.select(_database.workoutSetsLocal)
+                  ..where(
+                    (tbl) =>
+                        tbl.sessionExerciseId.equals(existing.id) &
+                        tbl.deletedAt.isNull(),
+                  )
+                  ..orderBy([(tbl) => OrderingTerm.asc(tbl.sequenceOrder)]))
+                .get();
+        final desiredSetCount = routineExercise.targetSets <= 0
+            ? 1
+            : routineExercise.targetSets;
+
+        if (existingSets.length < desiredSetCount) {
+          final previousBestSet = routineExercise.exerciseId == null
+              ? null
+              : await _getPreviousBestSetForExercise(routineExercise.exerciseId!);
+          final seededWeight =
+              previousBestSet?.weight ?? routineExercise.targetWeightKg ?? 0;
+
+          for (var index = existingSets.length; index < desiredSetCount; index++) {
+            await _database.into(_database.workoutSetsLocal).insert(
+              WorkoutSetsLocalCompanion.insert(
+                id: _uuid.v4(),
+                sessionExerciseId: existing.id,
+                weight: Value(seededWeight),
+                reps: const Value(0),
+                sequenceOrder: Value(index),
+                createdAt: now,
+                updatedAt: now,
+                syncStatus: const Value(SyncStatuses.pendingUpdate),
+              ),
+            );
+          }
+        }
+      }
+
+      for (final sessionExercise in sessionExerciseRows) {
+        final sourceId = sessionExercise.sourceRoutineDayExerciseId;
+        if (sourceId == null || routineById.containsKey(sourceId)) {
+          continue;
+        }
+
+        await (_database.update(
+          _database.workoutSetsLocal,
+        )..where(
+          (tbl) =>
+              tbl.sessionExerciseId.equals(sessionExercise.id) &
+              tbl.deletedAt.isNull(),
+        )).write(
+          WorkoutSetsLocalCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            syncStatus: const Value(SyncStatuses.pendingDelete),
+          ),
+        );
+
+        await (_database.update(
+          _database.workoutSessionExercisesLocal,
+        )..where((tbl) => tbl.id.equals(sessionExercise.id))).write(
+          WorkoutSessionExercisesLocalCompanion(
+            deletedAt: Value(now),
+            updatedAt: Value(now),
+            syncStatus: const Value(SyncStatuses.pendingDelete),
+          ),
+        );
+      }
+    });
+  }
+
   Exercise _mapExercise(ExercisesLocalData row) {
     return Exercise(
       id: row.id,
@@ -651,5 +892,27 @@ class OfflineFirstWorkoutRepository implements WorkoutRepository {
     for (final duplicate in activeSessionRows.skip(1)) {
       await _markSessionTreeDeleted(duplicate.id);
     }
+  }
+
+  Future<void> _enqueueUniqueSyncOperation({
+    required String operation,
+    required String entityId,
+    Map<String, dynamic>? payload,
+  }) async {
+    await (_database.delete(_database.syncQueueLocal)
+      ..where(
+        (tbl) => tbl.operation.equals(operation) & tbl.entityId.equals(entityId),
+      )).go();
+
+    await _database.into(_database.syncQueueLocal).insert(
+      SyncQueueLocalCompanion.insert(
+        id: _uuid.v4(),
+        operation: operation,
+        entityId: entityId,
+        payload: Value(payload == null ? null : jsonEncode(payload)),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
   }
 }

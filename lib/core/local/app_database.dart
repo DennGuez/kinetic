@@ -176,6 +176,30 @@ class WorkoutSetsLocal extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+class SyncQueueLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get operation => text()();
+  TextColumn get entityId => text()();
+  TextColumn get payload => text().nullable()();
+  IntColumn get attemptCount => integer().withDefault(const Constant(0))();
+  TextColumn get lastError => text().nullable()();
+  DateTimeColumn get nextRetryAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class SyncStateLocal extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {key};
+}
+
 @DriftDatabase(
   tables: [
     ProfilesLocal,
@@ -186,13 +210,15 @@ class WorkoutSetsLocal extends Table {
     WorkoutSessionsLocal,
     WorkoutSessionExercisesLocal,
     WorkoutSetsLocal,
+    SyncQueueLocal,
+    SyncStateLocal,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -200,47 +226,39 @@ class AppDatabase extends _$AppDatabase {
       await migrator.createAll();
     },
     onUpgrade: (migrator, from, to) async {
-      if (from < 2) {
-        await migrator.addColumn(
-          routineDaysLocal,
-          routineDaysLocal.weekdayKey as GeneratedColumn<Object>,
+      if (from < 3) {
+        await customStatement('PRAGMA foreign_keys = OFF');
+        await customStatement('DROP TABLE IF EXISTS workout_sets_local');
+        await customStatement(
+          'DROP TABLE IF EXISTS workout_session_exercises_local',
         );
-        await migrator.addColumn(
-          workoutSessionExercisesLocal,
-          workoutSessionExercisesLocal.sourceRoutineDayExerciseId
-              as GeneratedColumn<Object>,
-        );
-        await migrator.addColumn(
-          workoutSessionExercisesLocal,
-          workoutSessionExercisesLocal.targetSets as GeneratedColumn<Object>,
-        );
-        await migrator.addColumn(
-          workoutSessionExercisesLocal,
-          workoutSessionExercisesLocal.targetReps as GeneratedColumn<Object>,
-        );
-        await migrator.addColumn(
-          workoutSessionExercisesLocal,
-          workoutSessionExercisesLocal.targetWeightKg as GeneratedColumn<Object>,
-        );
-        await migrator.addColumn(
-          workoutSessionExercisesLocal,
-          workoutSessionExercisesLocal.restSeconds as GeneratedColumn<Object>,
-        );
-
-        await customStatement('''
-          update routine_days_local
-          set weekday_key = case (sequence_order % 7)
-            when 0 then 'monday'
-            when 1 then 'tuesday'
-            when 2 then 'wednesday'
-            when 3 then 'thursday'
-            when 4 then 'friday'
-            when 5 then 'saturday'
-            else 'sunday'
-          end
-          where weekday_key is null or weekday_key = '';
-        ''');
+        await customStatement('DROP TABLE IF EXISTS workout_sessions_local');
+        await customStatement('DROP TABLE IF EXISTS routine_day_exercises_local');
+        await customStatement('DROP TABLE IF EXISTS routine_days_local');
+        await customStatement('DROP TABLE IF EXISTS routines_local');
+        await customStatement('DROP TABLE IF EXISTS exercises_local');
+        await customStatement('DROP TABLE IF EXISTS profiles_local');
+        await customStatement('DROP TABLE IF EXISTS sync_queue_local');
+        await customStatement('DROP TABLE IF EXISTS sync_state_local');
+        await customStatement('PRAGMA foreign_keys = ON');
+        await migrator.createAll();
       }
     },
   );
+
+  Future<void> clearUserData() async {
+    await transaction(() async {
+      await delete(syncQueueLocal).go();
+      await delete(syncStateLocal).go();
+      await delete(workoutSetsLocal).go();
+      await delete(workoutSessionExercisesLocal).go();
+      await delete(workoutSessionsLocal).go();
+      await delete(routineDayExercisesLocal).go();
+      await delete(routineDaysLocal).go();
+      await delete(routinesLocal).go();
+      await (delete(exercisesLocal)..where((tbl) => tbl.createdBy.isNotNull()))
+          .go();
+      await delete(profilesLocal).go();
+    });
+  }
 }

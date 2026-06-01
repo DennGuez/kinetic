@@ -194,7 +194,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/workout-detail',
         pageBuilder: (context, state) => _buildDetailPage(
           state: state,
-          child: const WorkoutDetailScreen(),
+          child: WorkoutDetailScreen(
+            sessionId: state.uri.queryParameters['sessionId'],
+          ),
         ),
       ),
       GoRoute(

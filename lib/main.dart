@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
@@ -5,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/app_env.dart';
 import 'core/providers/app_bootstrap_provider.dart';
+import 'core/providers/session_provider.dart';
+import 'core/providers/sync_provider.dart';
 import 'router/app_router.dart';
 import 'theme/app_theme.dart';
 
@@ -21,11 +25,43 @@ void main() async {
   runApp(const ProviderScope(child: KineticApp()));
 }
 
-class KineticApp extends ConsumerWidget {
+class KineticApp extends ConsumerStatefulWidget {
   const KineticApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KineticApp> createState() => _KineticAppState();
+}
+
+class _KineticAppState extends ConsumerState<KineticApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      return;
+    }
+
+    final user = ref.read(currentUserProvider);
+    if (user == null) {
+      return;
+    }
+
+    unawaited(ref.read(syncServiceProvider).syncNow());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final bootstrap = ref.watch(appBootstrapProvider);
     final router = ref.watch(routerProvider);
 

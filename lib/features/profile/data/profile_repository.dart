@@ -1,13 +1,16 @@
+import 'package:uuid/uuid.dart';
 import 'package:drift/drift.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/local/app_database.dart';
+import '../../../core/sync/sync_queue.dart';
 import '../domain/entities/app_profile.dart';
 
 class ProfileRepository {
   ProfileRepository(this._database);
 
   final AppDatabase _database;
+  final Uuid _uuid = const Uuid();
 
   Stream<AppProfile?> watchProfile(String userId) {
     final query = _database.select(_database.profilesLocal)
@@ -44,6 +47,11 @@ class ProfileRepository {
             syncStatus: const Value(SyncStatuses.pendingCreate),
           ),
         );
+
+    await _enqueueUniqueSyncOperation(
+      operation: SyncOperations.uploadProfile,
+      entityId: user.id,
+    );
   }
 
   Future<void> updateProfile({
@@ -69,6 +77,11 @@ class ProfileRepository {
         syncStatus: const Value(SyncStatuses.pendingUpdate),
       ),
     );
+
+    await _enqueueUniqueSyncOperation(
+      operation: SyncOperations.uploadProfile,
+      entityId: userId,
+    );
   }
 
   AppProfile? _mapProfile(ProfilesLocalData? row) {
@@ -82,6 +95,26 @@ class ProfileRepository {
       avatarUrl: row.avatarUrl,
       weightUnit: row.weightUnit,
       membershipLabel: row.membershipLabel,
+    );
+  }
+
+  Future<void> _enqueueUniqueSyncOperation({
+    required String operation,
+    required String entityId,
+  }) async {
+    await (_database.delete(_database.syncQueueLocal)
+      ..where(
+        (tbl) => tbl.operation.equals(operation) & tbl.entityId.equals(entityId),
+      )).go();
+
+    await _database.into(_database.syncQueueLocal).insert(
+      SyncQueueLocalCompanion.insert(
+        id: _uuid.v4(),
+        operation: operation,
+        entityId: entityId,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
     );
   }
 }

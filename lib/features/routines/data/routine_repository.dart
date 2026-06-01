@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:async/async.dart';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/local/app_database.dart';
+import '../../../core/sync/sync_queue.dart';
 import '../domain/entities/user_routine.dart';
 import '../domain/routine_weekdays.dart';
 import '../../workout/domain/entities/exercise.dart';
@@ -78,6 +81,8 @@ class RoutineRepository {
         syncStatus: const Value(SyncStatuses.pendingCreate),
       ),
     );
+
+    await _enqueueRoutineSnapshotUpload();
   }
 
   Future<void> renameDay(String dayId, String title) async {
@@ -90,6 +95,8 @@ class RoutineRepository {
         syncStatus: const Value(SyncStatuses.pendingUpdate),
       ),
     );
+
+    await _enqueueRoutineSnapshotUpload();
   }
 
   Future<void> deleteDay(String dayId) async {
@@ -103,6 +110,8 @@ class RoutineRepository {
         syncStatus: const Value(SyncStatuses.pendingDelete),
       ),
     );
+
+    await _enqueueRoutineSnapshotUpload();
   }
 
   Future<void> addExercise(String dayId, RoutineExerciseInput input) async {
@@ -129,6 +138,8 @@ class RoutineRepository {
         syncStatus: const Value(SyncStatuses.pendingCreate),
       ),
     );
+
+    await _enqueueRoutineSnapshotUpload();
   }
 
   Future<void> updateExercise(
@@ -148,6 +159,8 @@ class RoutineRepository {
         syncStatus: const Value(SyncStatuses.pendingUpdate),
       ),
     );
+
+    await _enqueueRoutineSnapshotUpload();
   }
 
   Future<Exercise> createExercise({
@@ -189,6 +202,11 @@ class RoutineRepository {
       ),
     );
 
+    await _enqueueUniqueSyncOperation(
+      operation: SyncOperations.uploadCustomExercise,
+      entityId: exerciseId,
+    );
+
     return Exercise(
       id: exerciseId,
       name: normalizedName,
@@ -209,6 +227,8 @@ class RoutineRepository {
         syncStatus: const Value(SyncStatuses.pendingDelete),
       ),
     );
+
+    await _enqueueRoutineSnapshotUpload();
   }
 
   Future<UserRoutine?> _getActiveRoutine(String userId) async {
@@ -294,6 +314,8 @@ class RoutineRepository {
         updatedAt: now,
       ),
     );
+
+    await _enqueueRoutineSnapshotUpload();
   }
 
   Exercise _mapExercise(ExercisesLocalData row) {
@@ -313,5 +335,34 @@ class RoutineRepository {
       throw ArgumentError('Invalid weekday key: $weekdayKey');
     }
     return normalized;
+  }
+
+  Future<void> _enqueueRoutineSnapshotUpload() {
+    return _enqueueUniqueSyncOperation(
+      operation: SyncOperations.uploadRoutineSnapshot,
+      entityId: 'routine_snapshot',
+    );
+  }
+
+  Future<void> _enqueueUniqueSyncOperation({
+    required String operation,
+    required String entityId,
+    Map<String, dynamic>? payload,
+  }) async {
+    await (_database.delete(_database.syncQueueLocal)
+      ..where(
+        (tbl) => tbl.operation.equals(operation) & tbl.entityId.equals(entityId),
+      )).go();
+
+    await _database.into(_database.syncQueueLocal).insert(
+      SyncQueueLocalCompanion.insert(
+        id: _uuid.v4(),
+        operation: operation,
+        entityId: entityId,
+        payload: Value(payload == null ? null : jsonEncode(payload)),
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
   }
 }

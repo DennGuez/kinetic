@@ -14,14 +14,13 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   }
 
   try {
-    await ref.read(syncServiceProvider).pullRemoteToLocal(user.id);
-    await ref.watch(profileBootstrapProvider.future);
     await ref.read(workoutRepositoryProvider).seedExercisesIfEmpty();
+    await ref.watch(profileBootstrapProvider.future);
     await ref.read(syncServiceProvider).syncNow();
   } catch (error, stackTrace) {
     if (SyncService.isRecoverableSchemaError(error)) {
       debugPrint(
-        'appBootstrapProvider: running in local-only mode until the Supabase schema is deployed: $error',
+        'appBootstrapProvider: running in local-only mode until the Supabase backup schema is deployed: $error',
       );
       return;
     }

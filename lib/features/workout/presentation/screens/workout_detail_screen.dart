@@ -10,61 +10,123 @@ import '../providers/workout_providers.dart';
 import '../../../home/presentation/widgets/start_workout_fab.dart';
 
 class WorkoutDetailScreen extends ConsumerWidget {
-  const WorkoutDetailScreen({super.key});
+  const WorkoutDetailScreen({
+    super.key,
+    this.sessionId,
+  });
+
+  final String? sessionId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (sessionId != null) {
+      final sessionSnapshotAsync = ref.watch(
+        workoutSessionSnapshotProvider(sessionId!),
+      );
+      return sessionSnapshotAsync.when(
+        data: (snapshot) => _WorkoutDetailScaffold(snapshot: snapshot),
+        loading: () => const Scaffold(
+          backgroundColor: AppColors.surfaceContainerLowest,
+          body: SafeArea(
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          ),
+        ),
+        error: (error, stackTrace) => Scaffold(
+          backgroundColor: AppColors.surfaceContainerLowest,
+          body: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Error loading workout: $error',
+                  style: AppTypography.bodySm.copyWith(color: AppColors.error),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     final activeWorkout = ref.watch(activeWorkoutProvider);
+    return _WorkoutDetailScaffold(snapshot: activeWorkout);
+  }
+}
+
+class _WorkoutDetailScaffold extends ConsumerWidget {
+  const _WorkoutDetailScaffold({required this.snapshot});
+
+  final ActiveWorkoutState? snapshot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sessionSnapshot = snapshot;
+    final isCompletedSession =
+        sessionSnapshot?.session.completedAt != null;
 
     return Scaffold(
       backgroundColor: AppColors.surfaceContainerLowest,
       body: SafeArea(
         bottom: false,
-        child: activeWorkout == null
+        child: sessionSnapshot == null
             ? const _EmptyWorkoutDetail()
             : Stack(
                 children: [
                   Column(
                     children: [
-                      _WorkoutHeader(title: activeWorkout.session.name),
+                      _WorkoutHeader(title: sessionSnapshot.session.name),
                       Expanded(
                         child: ListView(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            16,
+                            20,
+                            isCompletedSession ? 32 : 120,
+                          ),
                           children: [
                             for (final sessionExercise
-                                in activeWorkout.exercises) ...[
+                                in sessionSnapshot.exercises) ...[
                               _ExerciseCard(
                                 sessionExercise: sessionExercise,
                                 sets:
-                                    activeWorkout.sets[sessionExercise.id] ??
+                                    sessionSnapshot.sets[sessionExercise.id] ??
                                     const [],
+                                isCompletedSession: isCompletedSession,
                               ),
                               if (sessionExercise !=
-                                  activeWorkout.exercises.last)
+                                  sessionSnapshot.exercises.last)
                                 const SizedBox(height: 16),
                             ],
-                            if (activeWorkout.exercises.isEmpty)
+                            if (sessionSnapshot.exercises.isEmpty)
                               const _EmptyExerciseListState(),
                           ],
                         ),
                       ),
                     ],
                   ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: _FinishWorkoutBar(
-                      onPressed: () async {
-                        await ref
-                            .read(activeWorkoutProvider.notifier)
-                            .completeWorkout();
-                        if (context.mounted) {
-                          context.pop();
-                        }
-                      },
+                  if (!isCompletedSession)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _FinishWorkoutBar(
+                        onPressed: () async {
+                          await ref
+                              .read(activeWorkoutProvider.notifier)
+                              .completeWorkout();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Sesion completada'),
+                              ),
+                            );
+                            context.go('/home');
+                          }
+                        },
+                      ),
                     ),
-                  ),
                 ],
               ),
       ),
@@ -204,19 +266,22 @@ class _ExerciseCard extends ConsumerWidget {
   const _ExerciseCard({
     required this.sessionExercise,
     required this.sets,
+    required this.isCompletedSession,
   });
 
   final SessionExercise sessionExercise;
   final List<WorkoutSet> sets;
+  final bool isCompletedSession;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(activeWorkoutProvider.notifier);
+    final repository = ref.read(workoutRepositoryProvider);
     final exerciseName = sessionExercise.exercise?.name ?? 'Exercise';
     final previousSet = sessionExercise.previousBestSet;
-    final activeSetIndex = sets.indexWhere((set) => !set.isCompleted);
-    final prescription = _buildPrescriptionSummary(sessionExercise);
-    final isExerciseCompleted = sessionExercise.isCompleted;
+    final activeSetIndex = isCompletedSession
+        ? -1
+        : sets.indexWhere((set) => !set.isCompleted);
     final previousLabel = _buildPreviousLabel(
       previousSet: previousSet,
       fallbackWeightKg: sessionExercise.targetWeightKg,
@@ -226,11 +291,9 @@ class _ExerciseCard extends ConsumerWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isExerciseCompleted
-              ? AppColors.primaryFixed.withValues(alpha: 0.45)
-              : AppColors.outlineVariant.withValues(alpha: 0.3),
+          color: AppColors.outlineVariant.withValues(alpha: 0.3),
         ),
         boxShadow: [
           BoxShadow(
@@ -256,26 +319,6 @@ class _ExerciseCard extends ConsumerWidget {
                         color: AppColors.primary,
                       ),
                     ),
-                    if (isExerciseCompleted) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryFixed.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'COMPLETED',
-                          style: AppTypography.labelBold.copyWith(
-                            color: AppColors.primaryFixed,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 4),
                     Text(
                       previousLabel,
@@ -283,25 +326,17 @@ class _ExerciseCard extends ConsumerWidget {
                         color: AppColors.surfaceTint,
                       ),
                     ),
-                    if (prescription != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        prescription,
-                        style: AppTypography.bodySm.copyWith(
-                          color: AppColors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
-              Icon(
-                isExerciseCompleted
-                    ? Icons.check_circle_rounded
-                    : Icons.fitness_center,
-                color: isExerciseCompleted
-                    ? AppColors.primaryFixed
-                    : AppColors.onSurfaceVariant,
+              IconButton(
+                onPressed: () {},
+                padding: const EdgeInsets.only(bottom: 8, left: 8),
+                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                icon: const Icon(
+                  Icons.more_horiz,
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -313,7 +348,14 @@ class _ExerciseCard extends ConsumerWidget {
               workoutSet: sets[index],
               setNumber: index + 1,
               isActive: activeSetIndex == index,
+              isCompletedSession: isCompletedSession,
               onUpdate: (weight, reps) async {
+                if (isCompletedSession) {
+                  await repository.updateSet(
+                    sets[index].copyWith(weight: weight, reps: reps),
+                  );
+                  return;
+                }
                 await notifier.updateSetValues(
                   sets[index].id,
                   sessionExercise.id,
@@ -322,6 +364,14 @@ class _ExerciseCard extends ConsumerWidget {
                 );
               },
               onToggleComplete: () async {
+                if (isCompletedSession) {
+                  await repository.updateSet(
+                    sets[index].copyWith(
+                      isCompleted: !sets[index].isCompleted,
+                    ),
+                  );
+                  return;
+                }
                 await notifier.toggleSetCompleted(
                   sets[index].id,
                   sessionExercise.id,
@@ -330,36 +380,6 @@ class _ExerciseCard extends ConsumerWidget {
             ),
             if (index < sets.length - 1) const SizedBox(height: 4),
           ],
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final lastSet = sets.isNotEmpty ? sets.last : null;
-                await notifier.addSet(
-                  sessionExercise.id,
-                  lastSet?.weight ?? 0,
-                  lastSet?.reps ?? 0,
-                );
-              },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primaryFixed,
-                side: BorderSide(
-                  color: AppColors.primaryFixed.withValues(alpha: 0.2),
-                ),
-                backgroundColor: AppColors.primaryFixed.withValues(alpha: 0.05),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(
-                'ADD SET',
-                style: AppTypography.labelBold,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -401,6 +421,7 @@ class _SetRow extends StatefulWidget {
     required this.workoutSet,
     required this.setNumber,
     required this.isActive,
+    required this.isCompletedSession,
     required this.onUpdate,
     required this.onToggleComplete,
   });
@@ -408,6 +429,7 @@ class _SetRow extends StatefulWidget {
   final WorkoutSet workoutSet;
   final int setNumber;
   final bool isActive;
+  final bool isCompletedSession;
   final Future<void> Function(double weight, int reps) onUpdate;
   final Future<void> Function() onToggleComplete;
 
@@ -418,6 +440,8 @@ class _SetRow extends StatefulWidget {
 class _SetRowState extends State<_SetRow> {
   late final TextEditingController _weightController;
   late final TextEditingController _repsController;
+  late final FocusNode _weightFocusNode;
+  late final FocusNode _repsFocusNode;
 
   @override
   void initState() {
@@ -428,6 +452,8 @@ class _SetRowState extends State<_SetRow> {
     _repsController = TextEditingController(
       text: widget.workoutSet.reps == 0 ? '' : widget.workoutSet.reps.toString(),
     );
+    _weightFocusNode = FocusNode()..addListener(_handleFocusChange);
+    _repsFocusNode = FocusNode()..addListener(_handleFocusChange);
   }
 
   @override
@@ -446,18 +472,36 @@ class _SetRowState extends State<_SetRow> {
   void dispose() {
     _weightController.dispose();
     _repsController.dispose();
+    _weightFocusNode
+      ..removeListener(_handleFocusChange)
+      ..dispose();
+    _repsFocusNode
+      ..removeListener(_handleFocusChange)
+      ..dispose();
     super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (_weightFocusNode.hasFocus || _repsFocusNode.hasFocus) {
+      return;
+    }
+    _commitChanges();
   }
 
   Future<void> _commitChanges() async {
     final weight = double.tryParse(_weightController.text.replaceAll(',', '.')) ?? 0;
     final reps = int.tryParse(_repsController.text) ?? 0;
+    if (weight == widget.workoutSet.weight && reps == widget.workoutSet.reps) {
+      return;
+    }
     await widget.onUpdate(weight, reps);
   }
 
   @override
   Widget build(BuildContext context) {
     final isCompleted = widget.workoutSet.isCompleted;
+    final canEditHistory = widget.isCompletedSession;
+    final canEditValues = canEditHistory || !isCompleted;
 
     return Stack(
       children: [
@@ -473,7 +517,7 @@ class _SetRowState extends State<_SetRow> {
                 : null,
           ),
           child: Opacity(
-            opacity: isCompleted ? 0.6 : 1,
+            opacity: canEditHistory ? 1 : (isCompleted ? 0.6 : 1),
             child: Row(
               children: [
                 SizedBox(
@@ -508,7 +552,8 @@ class _SetRowState extends State<_SetRow> {
                 Expanded(
                   child: _SetInput(
                     controller: _weightController,
-                    enabled: !isCompleted,
+                    focusNode: _weightFocusNode,
+                    enabled: canEditValues,
                     active: widget.isActive,
                     placeholder: _formatWeight(widget.workoutSet.weight),
                     onSubmitted: (_) => _commitChanges(),
@@ -518,7 +563,8 @@ class _SetRowState extends State<_SetRow> {
                 Expanded(
                   child: _SetInput(
                     controller: _repsController,
-                    enabled: !isCompleted,
+                    focusNode: _repsFocusNode,
+                    enabled: canEditValues,
                     active: widget.isActive,
                     placeholder: widget.workoutSet.reps == 0
                         ? '-'
@@ -531,14 +577,17 @@ class _SetRowState extends State<_SetRow> {
                   width: 48,
                   child: Center(
                     child: InkWell(
-                      onTap: widget.onToggleComplete,
+                      onTap: () async {
+                        await _commitChanges();
+                        await widget.onToggleComplete();
+                      },
                       borderRadius: BorderRadius.circular(8),
                       child: Ink(
                         width: 32,
                         height: 32,
                         decoration: BoxDecoration(
                           color: isCompleted
-                              ? AppColors.primaryFixed
+                              ? AppColors.primaryFixed.withValues(alpha: 0.18)
                               : AppColors.surfaceContainer,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
@@ -550,11 +599,15 @@ class _SetRowState extends State<_SetRow> {
                           ),
                         ),
                         child: Icon(
-                          Icons.check,
+                          isCompleted
+                              ? Icons.check
+                              : Icons.check_box_outline_blank_rounded,
                           size: 20,
                           color: isCompleted
-                              ? AppColors.onPrimaryFixed
-                              : Colors.transparent,
+                              ? AppColors.primaryFixed
+                              : widget.isActive
+                                  ? AppColors.primaryFixed
+                                  : AppColors.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -585,6 +638,7 @@ class _SetRowState extends State<_SetRow> {
 class _SetInput extends StatelessWidget {
   const _SetInput({
     required this.controller,
+    required this.focusNode,
     required this.enabled,
     required this.active,
     required this.placeholder,
@@ -592,6 +646,7 @@ class _SetInput extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final bool enabled;
   final bool active;
   final String placeholder;
@@ -607,6 +662,7 @@ class _SetInput extends StatelessWidget {
       height: 48,
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
         enabled: enabled,
         onSubmitted: onSubmitted,
         textAlign: TextAlign.center,
@@ -696,30 +752,6 @@ String _formatWeight(double weight) {
     return weight.toInt().toString();
   }
   return weight.toStringAsFixed(1);
-}
-
-String? _buildPrescriptionSummary(SessionExercise sessionExercise) {
-  if (sessionExercise.targetSets <= 0 &&
-      sessionExercise.targetWeightKg == null &&
-      sessionExercise.restSeconds == null) {
-    return null;
-  }
-
-  final parts = <String>[];
-  if (sessionExercise.targetSets > 0) {
-    parts.add('${sessionExercise.targetSets} sets');
-  }
-  if (sessionExercise.targetWeightKg != null) {
-    parts.add('${_formatWeight(sessionExercise.targetWeightKg!)}kg');
-  }
-  if (sessionExercise.restSeconds != null) {
-    parts.add('${sessionExercise.restSeconds}s rest');
-  }
-
-  if (parts.isEmpty) {
-    return null;
-  }
-  return 'Planned: ${parts.join(' · ')}';
 }
 
 String _buildPreviousLabel({

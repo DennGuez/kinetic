@@ -5,15 +5,36 @@ class WorkoutStats {
   final int completedThisWeek;
   final int currentStreak;
   final double weeklyProgress;
+  final int weeklyTarget;
 
   const WorkoutStats({
     required this.totalWorkouts,
     required this.completedThisWeek,
     required this.currentStreak,
     required this.weeklyProgress,
+    required this.weeklyTarget,
   });
 
-  factory WorkoutStats.fromSessions(List<WorkoutSession> sessions) {
+  WorkoutStats copyWith({
+    int? totalWorkouts,
+    int? completedThisWeek,
+    int? currentStreak,
+    double? weeklyProgress,
+    int? weeklyTarget,
+  }) {
+    return WorkoutStats(
+      totalWorkouts: totalWorkouts ?? this.totalWorkouts,
+      completedThisWeek: completedThisWeek ?? this.completedThisWeek,
+      currentStreak: currentStreak ?? this.currentStreak,
+      weeklyProgress: weeklyProgress ?? this.weeklyProgress,
+      weeklyTarget: weeklyTarget ?? this.weeklyTarget,
+    );
+  }
+
+  factory WorkoutStats.fromSessions(
+    List<WorkoutSession> sessions, {
+    int weeklyTarget = 5,
+  }) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final monday = today.subtract(Duration(days: now.weekday - 1));
@@ -50,13 +71,16 @@ class WorkoutStats {
       cursor = cursor.subtract(const Duration(days: 1));
     }
 
-    const targetGoal = 5;
+    final normalizedWeeklyTarget = weeklyTarget < 0 ? 0 : weeklyTarget;
 
     return WorkoutStats(
       totalWorkouts: completedSessions.length,
       completedThisWeek: completedThisWeek,
       currentStreak: currentStreak,
-      weeklyProgress: (completedThisWeek / targetGoal).clamp(0.0, 1.0),
+      weeklyProgress: normalizedWeeklyTarget == 0
+          ? 0
+          : (completedThisWeek / normalizedWeeklyTarget).clamp(0.0, 1.0),
+      weeklyTarget: normalizedWeeklyTarget,
     );
   }
 }

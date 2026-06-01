@@ -10,12 +10,35 @@ import '../widgets/daily_workout_card.dart';
 import '../widgets/progress_card.dart';
 import '../widgets/start_workout_fab.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  String? _selectedRoutineDayId;
+
+  @override
+  Widget build(BuildContext context) {
     final weeklyCardsAsync = ref.watch(weeklyWorkoutCardsProvider);
+    final activeWorkout = ref.watch(activeWorkoutProvider);
+    final weeklyCards = weeklyCardsAsync.asData?.value ?? const <WeeklyWorkoutCardViewModel>[];
+    final selectedCard = weeklyCards.cast<WeeklyWorkoutCardViewModel?>().firstWhere(
+      (card) => card?.routineDayId == _selectedRoutineDayId,
+      orElse: () => null,
+    );
+
+    if (activeWorkout != null && _selectedRoutineDayId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _selectedRoutineDayId = null;
+          });
+        }
+      });
+    }
 
     return Scaffold(
       appBar: const AppTopNavBar(),
@@ -55,7 +78,16 @@ class HomeScreen extends ConsumerWidget {
                       const ProgressCard(),
                       const SizedBox(height: 32),
                       weeklyCardsAsync.when(
-                        data: _WeeklyCardsList.new,
+                        data: (cards) => _WeeklyCardsList(
+                          cards: cards,
+                          selectedRoutineDayId: _selectedRoutineDayId,
+                          hasActiveWorkout: activeWorkout != null,
+                          onSelectRoutineDay: (routineDayId) {
+                            setState(() {
+                              _selectedRoutineDayId = routineDayId;
+                            });
+                          },
+                        ),
                         loading: () => const Center(
                           child: CircularProgressIndicator(
                             color: AppColors.primary,
@@ -82,7 +114,17 @@ class HomeScreen extends ConsumerWidget {
             bottom: 100,
             child: Align(
               alignment: Alignment.centerRight,
-              child: const StartWorkoutFab(),
+              child: StartWorkoutFab(
+                selectedCard: selectedCard,
+                onWorkoutStarted: () {
+                  if (!mounted) {
+                    return;
+                  }
+                  setState(() {
+                    _selectedRoutineDayId = null;
+                  });
+                },
+              ),
             ),
           ),
         ],
@@ -116,8 +158,16 @@ class _HomeHeader extends StatelessWidget {
 
 class _WeeklyCardsList extends StatelessWidget {
   final List<WeeklyWorkoutCardViewModel> cards;
+  final String? selectedRoutineDayId;
+  final bool hasActiveWorkout;
+  final ValueChanged<String> onSelectRoutineDay;
 
-  const _WeeklyCardsList(this.cards);
+  const _WeeklyCardsList({
+    required this.cards,
+    required this.selectedRoutineDayId,
+    required this.hasActiveWorkout,
+    required this.onSelectRoutineDay,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +179,12 @@ class _WeeklyCardsList extends StatelessWidget {
           dayName: card.dayName,
           workoutName: card.workoutName,
           state: card.state,
+          isSelected: !hasActiveWorkout &&
+              card.routineDayId != null &&
+              card.routineDayId == selectedRoutineDayId,
+          onTap: card.routineDayId == null || hasActiveWorkout
+              ? null
+              : () => onSelectRoutineDay(card.routineDayId!),
         ),
       );
 

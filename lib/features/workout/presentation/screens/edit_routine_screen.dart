@@ -62,10 +62,10 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                         onDeleteDay: () => _deleteDay(day),
                         onAddExercise: () => _addExercise(day),
                         onEditExercise: (exercise) {
-                          _editExercise(exercise);
+                          _editExercise(day, exercise);
                         },
                         onRemoveExercise: (exercise) {
-                          _removeExercise(exercise);
+                          _removeExercise(day, exercise);
                         },
                         onOpenExercise: (_) {
                           context.push('/exercise-history');
@@ -171,10 +171,16 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     }
 
     await ref.read(routineRepositoryProvider).addExercise(day.id, exercise);
+    await ref
+        .read(workoutRepositoryProvider)
+        .syncRoutineDayToActiveSession(day.id);
     await ref.read(syncServiceProvider).syncNow();
   }
 
-  Future<void> _editExercise(RoutineExerciseDraft exercise) async {
+  Future<void> _editExercise(
+    RoutineDayDraft day,
+    RoutineExerciseDraft exercise,
+  ) async {
     final updated = await _showExerciseForm(
       title: 'Edit exercise',
       initial: exercise,
@@ -186,11 +192,20 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     await ref
         .read(routineRepositoryProvider)
         .updateExercise(exercise.id, updated);
+    await ref
+        .read(workoutRepositoryProvider)
+        .syncRoutineDayToActiveSession(day.id);
     await ref.read(syncServiceProvider).syncNow();
   }
 
-  Future<void> _removeExercise(RoutineExerciseDraft exercise) async {
+  Future<void> _removeExercise(
+    RoutineDayDraft day,
+    RoutineExerciseDraft exercise,
+  ) async {
     await ref.read(routineRepositoryProvider).deleteExercise(exercise.id);
+    await ref
+        .read(workoutRepositoryProvider)
+        .syncRoutineDayToActiveSession(day.id);
     await ref.read(syncServiceProvider).syncNow();
   }
 

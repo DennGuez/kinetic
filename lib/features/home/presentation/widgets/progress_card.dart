@@ -39,7 +39,7 @@ class ProgressCard extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(9999),
                     ),
                     child: Text(
-                      '${stats.completedThisWeek} OF 5 DONE',
+                      '${stats.completedThisWeek} OF ${stats.weeklyTarget} DONE',
                       style: AppTypography.labelBold.copyWith(
                         color: AppColors.surfaceTint,
                       ),

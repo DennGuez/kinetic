@@ -8,12 +8,16 @@ class DailyWorkoutCard extends StatefulWidget {
   final String dayName;
   final String workoutName;
   final WeeklyWorkoutCardState state;
+  final VoidCallback? onTap;
+  final bool isSelected;
 
   const DailyWorkoutCard({
     super.key,
     required this.dayName,
     required this.workoutName,
     required this.state,
+    this.onTap,
+    this.isSelected = false,
   });
 
   @override
@@ -55,24 +59,54 @@ class _DailyWorkoutCardState extends State<DailyWorkoutCard>
 
   @override
   Widget build(BuildContext context) {
-    switch (widget.state) {
-      case WeeklyWorkoutCardState.completed:
-        return _CompletedDailyWorkoutCard(
-          dayName: widget.dayName,
-          workoutName: widget.workoutName,
-        );
-      case WeeklyWorkoutCardState.current:
-        return _CurrentDailyWorkoutCard(
-          dayName: widget.dayName,
-          workoutName: widget.workoutName,
-          pulseController: _pulseController,
-        );
-      case WeeklyWorkoutCardState.pending:
-        return _PendingDailyWorkoutCard(
-          dayName: widget.dayName,
-          workoutName: widget.workoutName,
-        );
+    final child = switch (widget.state) {
+      WeeklyWorkoutCardState.completed => _CompletedDailyWorkoutCard(
+        dayName: widget.dayName,
+        workoutName: widget.workoutName,
+      ),
+      WeeklyWorkoutCardState.current => _CurrentDailyWorkoutCard(
+        dayName: widget.dayName,
+        workoutName: widget.workoutName,
+        pulseController: _pulseController,
+      ),
+      WeeklyWorkoutCardState.pending => _PendingDailyWorkoutCard(
+        dayName: widget.dayName,
+        workoutName: widget.workoutName,
+      ),
+    };
+
+    final decoratedChild = AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: widget.isSelected
+            ? Border.all(color: AppColors.primaryFixed, width: 2)
+            : null,
+        boxShadow: widget.isSelected
+            ? [
+                BoxShadow(
+                  color: AppColors.primaryFixed.withValues(alpha: 0.18),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : null,
+      ),
+      child: child,
+    );
+
+    if (widget.onTap == null) {
+      return decoratedChild;
     }
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: decoratedChild,
+      ),
+    );
   }
 }
 

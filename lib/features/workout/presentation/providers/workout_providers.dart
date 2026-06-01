@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/database_provider.dart';
 import '../../../../core/providers/supabase_provider.dart';
 import '../../../../core/providers/sync_provider.dart';
+import '../../../routines/domain/entities/user_routine.dart';
+import '../../../routines/domain/routine_weekdays.dart';
+import '../../../routines/presentation/providers/routine_providers.dart';
 import '../../data/repositories/offline_first_workout_repository.dart';
 import '../../domain/entities/active_workout_snapshot.dart';
 import '../../domain/entities/exercise.dart';
@@ -32,21 +35,73 @@ final workoutSessionsProvider = StreamProvider<List<WorkoutSession>>((ref) {
 
 final workoutStatsProvider = Provider<AsyncValue<WorkoutStats>>((ref) {
   final sessions = ref.watch(workoutSessionsProvider);
-  return sessions.whenData(WorkoutStats.fromSessions);
+  final routine = ref.watch(activeRoutineProvider);
+  return switch ((sessions, routine)) {
+    (
+      AsyncData(value: final sessionsValue),
+      AsyncData(value: final routineValue),
+    ) => AsyncValue.data(_buildWorkoutStats(sessionsValue, routineValue)),
+    (AsyncError(:final error, :final stackTrace), _) => AsyncValue.error(
+      error,
+      stackTrace,
+    ),
+    (_, AsyncError(:final error, :final stackTrace)) => AsyncValue.error(
+      error,
+      stackTrace,
+    ),
+    _ => const AsyncValue.loading(),
+  };
 });
 
 final weeklyWorkoutCardsProvider =
     Provider<AsyncValue<List<WeeklyWorkoutCardViewModel>>>((ref) {
       final sessions = ref.watch(workoutSessionsProvider);
-      return sessions.whenData(_buildWeeklyWorkoutCards);
+      final routine = ref.watch(activeRoutineProvider);
+      return switch ((sessions, routine)) {
+        (
+          AsyncData(value: final sessionsValue),
+          AsyncData(value: final routineValue),
+        ) => AsyncValue.data(
+          _buildWeeklyWorkoutCards(sessionsValue, routineValue),
+        ),
+        (AsyncError(:final error, :final stackTrace), _) => AsyncValue.error(
+          error,
+          stackTrace,
+        ),
+        (_, AsyncError(:final error, :final stackTrace)) => AsyncValue.error(
+          error,
+          stackTrace,
+        ),
+        _ => const AsyncValue.loading(),
+      };
     });
+
+WorkoutStats _buildWorkoutStats(
+  List<WorkoutSession> sessions,
+  UserRoutine? routine,
+) {
+  final activeRoutineDayIds = {
+    for (final day in routine?.days ?? const <RoutineDayDraft>[]) day.id,
+  };
+  final completedRoutineDayIds = _completedRoutineDayIdsThisWeek(
+    sessions,
+    allowedRoutineDayIds: activeRoutineDayIds,
+  );
+  return WorkoutStats.fromSessions(
+    sessions,
+    weeklyTarget: routine?.days.length ?? 0,
+  ).copyWith(
+    completedThisWeek: completedRoutineDayIds.length,
+    weeklyProgress: (routine == null || routine.days.isEmpty)
+        ? 0
+        : (completedRoutineDayIds.length / routine.days.length).clamp(0.0, 1.0),
+  );
+}
 
 List<WeeklyWorkoutCardViewModel> _buildWeeklyWorkoutCards(
   List<WorkoutSession> sessions,
+  UserRoutine? routine,
 ) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final monday = today.subtract(Duration(days: now.weekday - 1));
   const daysOfWeek = [
     'Monday',
     'Tuesday',
@@ -56,48 +111,90 @@ List<WeeklyWorkoutCardViewModel> _buildWeeklyWorkoutCards(
     'Saturday',
     'Sunday',
   ];
+  final todayKey = routineWeekdayKeyForDate(DateTime.now());
+  final completedSessionsByRoutineDay = _latestCompletedSessionsByRoutineDayThisWeek(
+    sessions,
+  );
+  final completedRoutineDayIds = completedSessionsByRoutineDay.keys.toSet();
+  final daysByWeekday = {
+    for (final day in routine?.days ?? const <RoutineDayDraft>[]) day.weekdayKey: day,
+  };
 
   return List.generate(7, (index) {
-    final dayDate = monday.add(Duration(days: index));
-    final sessionForDay = sessions.cast<WorkoutSession?>().firstWhere((
-      session,
-    ) {
-      if (session?.completedAt == null) {
-        return false;
-      }
-
-      final completedAt = session!.completedAt!;
-      final completedDate = DateTime(
-        completedAt.year,
-        completedAt.month,
-        completedAt.day,
-      );
-
-      return completedDate.isAtSameMomentAs(dayDate);
-    }, orElse: () => null);
-
-    if (sessionForDay != null) {
+    final weekdayKey = orderedRoutineWeekdayKeys[index];
+    final routineDay = daysByWeekday[weekdayKey];
+    if (routineDay == null) {
       return WeeklyWorkoutCardViewModel(
         dayName: daysOfWeek[index],
-        workoutName: sessionForDay.name,
-        state: WeeklyWorkoutCardState.completed,
+        workoutName: 'Rest Day',
+        state: WeeklyWorkoutCardState.pending,
+        routineDayId: null,
+        completedSessionId: null,
       );
     }
 
-    if (dayDate.isAtSameMomentAs(today)) {
+    if (completedRoutineDayIds.contains(routineDay.id)) {
+      final completedSession = completedSessionsByRoutineDay[routineDay.id];
       return WeeklyWorkoutCardViewModel(
         dayName: daysOfWeek[index],
-        workoutName: 'Log your workout',
-        state: WeeklyWorkoutCardState.current,
+        workoutName: routineDay.title,
+        state: WeeklyWorkoutCardState.completed,
+        routineDayId: routineDay.id,
+        completedSessionId: completedSession?.id,
       );
     }
 
     return WeeklyWorkoutCardViewModel(
       dayName: daysOfWeek[index],
-      workoutName: dayDate.isBefore(today) ? 'Rest Day' : 'Rest',
-      state: WeeklyWorkoutCardState.pending,
+      workoutName: routineDay.title,
+      state: weekdayKey == todayKey
+          ? WeeklyWorkoutCardState.current
+          : WeeklyWorkoutCardState.pending,
+      routineDayId: routineDay.id,
+      completedSessionId: null,
     );
   });
+}
+
+Set<String> _completedRoutineDayIdsThisWeek(
+  List<WorkoutSession> sessions, {
+  Set<String>? allowedRoutineDayIds,
+}) {
+  return _latestCompletedSessionsByRoutineDayThisWeek(
+    sessions,
+    allowedRoutineDayIds: allowedRoutineDayIds,
+  ).keys.toSet();
+}
+
+Map<String, WorkoutSession> _latestCompletedSessionsByRoutineDayThisWeek(
+  List<WorkoutSession> sessions, {
+  Set<String>? allowedRoutineDayIds,
+}
+) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final monday = today.subtract(Duration(days: now.weekday - 1));
+  final sunday = monday.add(
+    const Duration(days: 6, hours: 23, minutes: 59, seconds: 59),
+  );
+
+  final sessionsThisWeek = sessions.where((session) {
+    final completedAt = session.completedAt;
+    return completedAt != null &&
+        session.routineDayId != null &&
+        (allowedRoutineDayIds == null ||
+            allowedRoutineDayIds.contains(session.routineDayId)) &&
+        completedAt.isAfter(monday) &&
+        completedAt.isBefore(sunday);
+  }).toList()
+    ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+
+  final result = <String, WorkoutSession>{};
+  for (final session in sessionsThisWeek) {
+    final routineDayId = session.routineDayId!;
+    result.putIfAbsent(routineDayId, () => session);
+  }
+  return result;
 }
 
 class ActiveWorkoutState {
@@ -173,7 +270,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       exercises: const [],
       sets: const {},
     );
-    await _sync();
   }
 
   Future<void> startWorkoutFromRoutineDay(String routineDayId) async {
@@ -185,7 +281,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       exercises: snapshot.exercises,
       sets: snapshot.sets,
     );
-    await _sync();
   }
 
   Future<void> cancelWorkout() async {
@@ -196,7 +291,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
 
     await _repository.deleteSession(current.session.id);
     state = null;
-    await _sync();
   }
 
   Future<void> completeWorkout({String? notes}) async {
@@ -228,7 +322,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       ..[sessionExercise.id] = [];
 
     state = current.copyWith(exercises: updatedExercises, sets: updatedSets);
-    await _sync();
   }
 
   Future<void> addSet(String sessionExerciseId, double weight, int reps) async {
@@ -249,7 +342,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       ..[sessionExerciseId] = (List<WorkoutSet>.from(currentSets)..add(newSet));
 
     state = current.copyWith(sets: updatedSets);
-    await _sync();
   }
 
   Future<void> toggleSetCompleted(
@@ -277,7 +369,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       sets: Map<String, List<WorkoutSet>>.from(current.sets)
         ..[sessionExerciseId] = nextSets,
     );
-    await _sync();
   }
 
   Future<void> updateSetValues(
@@ -308,7 +399,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       sets: Map<String, List<WorkoutSet>>.from(current.sets)
         ..[sessionExerciseId] = nextSets,
     );
-    await _sync();
   }
 
   Future<void> deleteSet(String setId, String sessionExerciseId) async {
@@ -326,7 +416,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       sets: Map<String, List<WorkoutSet>>.from(current.sets)
         ..[sessionExerciseId] = nextSets,
     );
-    await _sync();
   }
 }
 
@@ -337,16 +426,39 @@ final activeWorkoutSnapshotProvider = StreamProvider<ActiveWorkoutSnapshot?>((
   return repository.watchActiveWorkout();
 });
 
+final workoutSessionSnapshotProvider =
+    StreamProvider.family<ActiveWorkoutState?, String>((ref, sessionId) {
+      final repository = ref.watch(workoutRepositoryProvider);
+      return repository.watchWorkoutSnapshot(sessionId).map((snapshot) {
+        if (snapshot == null) {
+          return null;
+        }
+
+        return ActiveWorkoutState(
+          session: snapshot.session,
+          exercises: snapshot.exercises,
+          sets: snapshot.sets,
+        );
+      });
+    });
+
 enum WeeklyWorkoutCardState { completed, current, pending }
 
 class WeeklyWorkoutCardViewModel {
   final String dayName;
   final String workoutName;
   final WeeklyWorkoutCardState state;
+  final String? routineDayId;
+  final String? completedSessionId;
 
   const WeeklyWorkoutCardViewModel({
     required this.dayName,
     required this.workoutName,
     required this.state,
+    required this.routineDayId,
+    required this.completedSessionId,
   });
+
+  bool get isCompleted =>
+      state == WeeklyWorkoutCardState.completed && completedSessionId != null;
 }
