@@ -1910,6 +1910,43 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _reminderEnabledMeta = const VerificationMeta(
+    'reminderEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> reminderEnabled = GeneratedColumn<bool>(
+    'reminder_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reminder_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _reminderHourMeta = const VerificationMeta(
+    'reminderHour',
+  );
+  @override
+  late final GeneratedColumn<int> reminderHour = GeneratedColumn<int>(
+    'reminder_hour',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reminderMinuteMeta = const VerificationMeta(
+    'reminderMinute',
+  );
+  @override
+  late final GeneratedColumn<int> reminderMinute = GeneratedColumn<int>(
+    'reminder_minute',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _sequenceOrderMeta = const VerificationMeta(
     'sequenceOrder',
   );
@@ -1984,6 +2021,9 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
     routineId,
     weekdayKey,
     title,
+    reminderEnabled,
+    reminderHour,
+    reminderMinute,
     sequenceOrder,
     createdAt,
     updatedAt,
@@ -2029,6 +2069,33 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
       );
     } else if (isInserting) {
       context.missing(_titleMeta);
+    }
+    if (data.containsKey('reminder_enabled')) {
+      context.handle(
+        _reminderEnabledMeta,
+        reminderEnabled.isAcceptableOrUnknown(
+          data['reminder_enabled']!,
+          _reminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_hour')) {
+      context.handle(
+        _reminderHourMeta,
+        reminderHour.isAcceptableOrUnknown(
+          data['reminder_hour']!,
+          _reminderHourMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_minute')) {
+      context.handle(
+        _reminderMinuteMeta,
+        reminderMinute.isAcceptableOrUnknown(
+          data['reminder_minute']!,
+          _reminderMinuteMeta,
+        ),
+      );
     }
     if (data.containsKey('sequence_order')) {
       context.handle(
@@ -2101,6 +2168,18 @@ class $RoutineDaysLocalTable extends RoutineDaysLocal
         DriftSqlType.string,
         data['${effectivePrefix}title'],
       )!,
+      reminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reminder_enabled'],
+      )!,
+      reminderHour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_hour'],
+      ),
+      reminderMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_minute'],
+      ),
       sequenceOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sequence_order'],
@@ -2140,6 +2219,9 @@ class RoutineDaysLocalData extends DataClass
   final String routineId;
   final String weekdayKey;
   final String title;
+  final bool reminderEnabled;
+  final int? reminderHour;
+  final int? reminderMinute;
   final int sequenceOrder;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -2151,6 +2233,9 @@ class RoutineDaysLocalData extends DataClass
     required this.routineId,
     required this.weekdayKey,
     required this.title,
+    required this.reminderEnabled,
+    this.reminderHour,
+    this.reminderMinute,
     required this.sequenceOrder,
     required this.createdAt,
     required this.updatedAt,
@@ -2165,6 +2250,13 @@ class RoutineDaysLocalData extends DataClass
     map['routine_id'] = Variable<String>(routineId);
     map['weekday_key'] = Variable<String>(weekdayKey);
     map['title'] = Variable<String>(title);
+    map['reminder_enabled'] = Variable<bool>(reminderEnabled);
+    if (!nullToAbsent || reminderHour != null) {
+      map['reminder_hour'] = Variable<int>(reminderHour);
+    }
+    if (!nullToAbsent || reminderMinute != null) {
+      map['reminder_minute'] = Variable<int>(reminderMinute);
+    }
     map['sequence_order'] = Variable<int>(sequenceOrder);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
@@ -2184,6 +2276,13 @@ class RoutineDaysLocalData extends DataClass
       routineId: Value(routineId),
       weekdayKey: Value(weekdayKey),
       title: Value(title),
+      reminderEnabled: Value(reminderEnabled),
+      reminderHour: reminderHour == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderHour),
+      reminderMinute: reminderMinute == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderMinute),
       sequenceOrder: Value(sequenceOrder),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -2207,6 +2306,9 @@ class RoutineDaysLocalData extends DataClass
       routineId: serializer.fromJson<String>(json['routineId']),
       weekdayKey: serializer.fromJson<String>(json['weekdayKey']),
       title: serializer.fromJson<String>(json['title']),
+      reminderEnabled: serializer.fromJson<bool>(json['reminderEnabled']),
+      reminderHour: serializer.fromJson<int?>(json['reminderHour']),
+      reminderMinute: serializer.fromJson<int?>(json['reminderMinute']),
       sequenceOrder: serializer.fromJson<int>(json['sequenceOrder']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -2223,6 +2325,9 @@ class RoutineDaysLocalData extends DataClass
       'routineId': serializer.toJson<String>(routineId),
       'weekdayKey': serializer.toJson<String>(weekdayKey),
       'title': serializer.toJson<String>(title),
+      'reminderEnabled': serializer.toJson<bool>(reminderEnabled),
+      'reminderHour': serializer.toJson<int?>(reminderHour),
+      'reminderMinute': serializer.toJson<int?>(reminderMinute),
       'sequenceOrder': serializer.toJson<int>(sequenceOrder),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -2237,6 +2342,9 @@ class RoutineDaysLocalData extends DataClass
     String? routineId,
     String? weekdayKey,
     String? title,
+    bool? reminderEnabled,
+    Value<int?> reminderHour = const Value.absent(),
+    Value<int?> reminderMinute = const Value.absent(),
     int? sequenceOrder,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -2248,6 +2356,11 @@ class RoutineDaysLocalData extends DataClass
     routineId: routineId ?? this.routineId,
     weekdayKey: weekdayKey ?? this.weekdayKey,
     title: title ?? this.title,
+    reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+    reminderHour: reminderHour.present ? reminderHour.value : this.reminderHour,
+    reminderMinute: reminderMinute.present
+        ? reminderMinute.value
+        : this.reminderMinute,
     sequenceOrder: sequenceOrder ?? this.sequenceOrder,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -2263,6 +2376,15 @@ class RoutineDaysLocalData extends DataClass
           ? data.weekdayKey.value
           : this.weekdayKey,
       title: data.title.present ? data.title.value : this.title,
+      reminderEnabled: data.reminderEnabled.present
+          ? data.reminderEnabled.value
+          : this.reminderEnabled,
+      reminderHour: data.reminderHour.present
+          ? data.reminderHour.value
+          : this.reminderHour,
+      reminderMinute: data.reminderMinute.present
+          ? data.reminderMinute.value
+          : this.reminderMinute,
       sequenceOrder: data.sequenceOrder.present
           ? data.sequenceOrder.value
           : this.sequenceOrder,
@@ -2285,6 +2407,9 @@ class RoutineDaysLocalData extends DataClass
           ..write('routineId: $routineId, ')
           ..write('weekdayKey: $weekdayKey, ')
           ..write('title: $title, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderHour: $reminderHour, ')
+          ..write('reminderMinute: $reminderMinute, ')
           ..write('sequenceOrder: $sequenceOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -2301,6 +2426,9 @@ class RoutineDaysLocalData extends DataClass
     routineId,
     weekdayKey,
     title,
+    reminderEnabled,
+    reminderHour,
+    reminderMinute,
     sequenceOrder,
     createdAt,
     updatedAt,
@@ -2316,6 +2444,9 @@ class RoutineDaysLocalData extends DataClass
           other.routineId == this.routineId &&
           other.weekdayKey == this.weekdayKey &&
           other.title == this.title &&
+          other.reminderEnabled == this.reminderEnabled &&
+          other.reminderHour == this.reminderHour &&
+          other.reminderMinute == this.reminderMinute &&
           other.sequenceOrder == this.sequenceOrder &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -2329,6 +2460,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
   final Value<String> routineId;
   final Value<String> weekdayKey;
   final Value<String> title;
+  final Value<bool> reminderEnabled;
+  final Value<int?> reminderHour;
+  final Value<int?> reminderMinute;
   final Value<int> sequenceOrder;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
@@ -2341,6 +2475,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     this.routineId = const Value.absent(),
     this.weekdayKey = const Value.absent(),
     this.title = const Value.absent(),
+    this.reminderEnabled = const Value.absent(),
+    this.reminderHour = const Value.absent(),
+    this.reminderMinute = const Value.absent(),
     this.sequenceOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -2354,6 +2491,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     required String routineId,
     this.weekdayKey = const Value.absent(),
     required String title,
+    this.reminderEnabled = const Value.absent(),
+    this.reminderHour = const Value.absent(),
+    this.reminderMinute = const Value.absent(),
     this.sequenceOrder = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
@@ -2371,6 +2511,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     Expression<String>? routineId,
     Expression<String>? weekdayKey,
     Expression<String>? title,
+    Expression<bool>? reminderEnabled,
+    Expression<int>? reminderHour,
+    Expression<int>? reminderMinute,
     Expression<int>? sequenceOrder,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
@@ -2384,6 +2527,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
       if (routineId != null) 'routine_id': routineId,
       if (weekdayKey != null) 'weekday_key': weekdayKey,
       if (title != null) 'title': title,
+      if (reminderEnabled != null) 'reminder_enabled': reminderEnabled,
+      if (reminderHour != null) 'reminder_hour': reminderHour,
+      if (reminderMinute != null) 'reminder_minute': reminderMinute,
       if (sequenceOrder != null) 'sequence_order': sequenceOrder,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -2399,6 +2545,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     Value<String>? routineId,
     Value<String>? weekdayKey,
     Value<String>? title,
+    Value<bool>? reminderEnabled,
+    Value<int?>? reminderHour,
+    Value<int?>? reminderMinute,
     Value<int>? sequenceOrder,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
@@ -2412,6 +2561,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
       routineId: routineId ?? this.routineId,
       weekdayKey: weekdayKey ?? this.weekdayKey,
       title: title ?? this.title,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      reminderHour: reminderHour ?? this.reminderHour,
+      reminderMinute: reminderMinute ?? this.reminderMinute,
       sequenceOrder: sequenceOrder ?? this.sequenceOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -2436,6 +2588,15 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
     }
     if (title.present) {
       map['title'] = Variable<String>(title.value);
+    }
+    if (reminderEnabled.present) {
+      map['reminder_enabled'] = Variable<bool>(reminderEnabled.value);
+    }
+    if (reminderHour.present) {
+      map['reminder_hour'] = Variable<int>(reminderHour.value);
+    }
+    if (reminderMinute.present) {
+      map['reminder_minute'] = Variable<int>(reminderMinute.value);
     }
     if (sequenceOrder.present) {
       map['sequence_order'] = Variable<int>(sequenceOrder.value);
@@ -2468,6 +2629,9 @@ class RoutineDaysLocalCompanion extends UpdateCompanion<RoutineDaysLocalData> {
           ..write('routineId: $routineId, ')
           ..write('weekdayKey: $weekdayKey, ')
           ..write('title: $title, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderHour: $reminderHour, ')
+          ..write('reminderMinute: $reminderMinute, ')
           ..write('sequenceOrder: $sequenceOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -3389,6 +3553,29 @@ class $WorkoutSessionsLocalTable extends WorkoutSessionsLocal
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _activeDurationSecondsMeta =
+      const VerificationMeta('activeDurationSeconds');
+  @override
+  late final GeneratedColumn<int> activeDurationSeconds = GeneratedColumn<int>(
+    'active_duration_seconds',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _timerStartedAtMeta = const VerificationMeta(
+    'timerStartedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> timerStartedAt =
+      GeneratedColumn<DateTime>(
+        'timer_started_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _completedAtMeta = const VerificationMeta(
     'completedAt',
   );
@@ -3472,6 +3659,8 @@ class $WorkoutSessionsLocalTable extends WorkoutSessionsLocal
     name,
     routineDayId,
     startedAt,
+    activeDurationSeconds,
+    timerStartedAt,
     completedAt,
     notes,
     createdAt,
@@ -3529,6 +3718,24 @@ class $WorkoutSessionsLocalTable extends WorkoutSessionsLocal
       );
     } else if (isInserting) {
       context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('active_duration_seconds')) {
+      context.handle(
+        _activeDurationSecondsMeta,
+        activeDurationSeconds.isAcceptableOrUnknown(
+          data['active_duration_seconds']!,
+          _activeDurationSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('timer_started_at')) {
+      context.handle(
+        _timerStartedAtMeta,
+        timerStartedAt.isAcceptableOrUnknown(
+          data['timer_started_at']!,
+          _timerStartedAtMeta,
+        ),
+      );
     }
     if (data.containsKey('completed_at')) {
       context.handle(
@@ -3614,6 +3821,14 @@ class $WorkoutSessionsLocalTable extends WorkoutSessionsLocal
         DriftSqlType.dateTime,
         data['${effectivePrefix}started_at'],
       )!,
+      activeDurationSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}active_duration_seconds'],
+      )!,
+      timerStartedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}timer_started_at'],
+      ),
       completedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}completed_at'],
@@ -3658,6 +3873,8 @@ class WorkoutSessionsLocalData extends DataClass
   final String name;
   final String? routineDayId;
   final DateTime startedAt;
+  final int activeDurationSeconds;
+  final DateTime? timerStartedAt;
   final DateTime? completedAt;
   final String? notes;
   final DateTime createdAt;
@@ -3671,6 +3888,8 @@ class WorkoutSessionsLocalData extends DataClass
     required this.name,
     this.routineDayId,
     required this.startedAt,
+    required this.activeDurationSeconds,
+    this.timerStartedAt,
     this.completedAt,
     this.notes,
     required this.createdAt,
@@ -3689,6 +3908,10 @@ class WorkoutSessionsLocalData extends DataClass
       map['routine_day_id'] = Variable<String>(routineDayId);
     }
     map['started_at'] = Variable<DateTime>(startedAt);
+    map['active_duration_seconds'] = Variable<int>(activeDurationSeconds);
+    if (!nullToAbsent || timerStartedAt != null) {
+      map['timer_started_at'] = Variable<DateTime>(timerStartedAt);
+    }
     if (!nullToAbsent || completedAt != null) {
       map['completed_at'] = Variable<DateTime>(completedAt);
     }
@@ -3716,6 +3939,10 @@ class WorkoutSessionsLocalData extends DataClass
           ? const Value.absent()
           : Value(routineDayId),
       startedAt: Value(startedAt),
+      activeDurationSeconds: Value(activeDurationSeconds),
+      timerStartedAt: timerStartedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timerStartedAt),
       completedAt: completedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(completedAt),
@@ -3745,6 +3972,10 @@ class WorkoutSessionsLocalData extends DataClass
       name: serializer.fromJson<String>(json['name']),
       routineDayId: serializer.fromJson<String?>(json['routineDayId']),
       startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      activeDurationSeconds: serializer.fromJson<int>(
+        json['activeDurationSeconds'],
+      ),
+      timerStartedAt: serializer.fromJson<DateTime?>(json['timerStartedAt']),
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       notes: serializer.fromJson<String?>(json['notes']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -3763,6 +3994,8 @@ class WorkoutSessionsLocalData extends DataClass
       'name': serializer.toJson<String>(name),
       'routineDayId': serializer.toJson<String?>(routineDayId),
       'startedAt': serializer.toJson<DateTime>(startedAt),
+      'activeDurationSeconds': serializer.toJson<int>(activeDurationSeconds),
+      'timerStartedAt': serializer.toJson<DateTime?>(timerStartedAt),
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'notes': serializer.toJson<String?>(notes),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -3779,6 +4012,8 @@ class WorkoutSessionsLocalData extends DataClass
     String? name,
     Value<String?> routineDayId = const Value.absent(),
     DateTime? startedAt,
+    int? activeDurationSeconds,
+    Value<DateTime?> timerStartedAt = const Value.absent(),
     Value<DateTime?> completedAt = const Value.absent(),
     Value<String?> notes = const Value.absent(),
     DateTime? createdAt,
@@ -3792,6 +4027,10 @@ class WorkoutSessionsLocalData extends DataClass
     name: name ?? this.name,
     routineDayId: routineDayId.present ? routineDayId.value : this.routineDayId,
     startedAt: startedAt ?? this.startedAt,
+    activeDurationSeconds: activeDurationSeconds ?? this.activeDurationSeconds,
+    timerStartedAt: timerStartedAt.present
+        ? timerStartedAt.value
+        : this.timerStartedAt,
     completedAt: completedAt.present ? completedAt.value : this.completedAt,
     notes: notes.present ? notes.value : this.notes,
     createdAt: createdAt ?? this.createdAt,
@@ -3811,6 +4050,12 @@ class WorkoutSessionsLocalData extends DataClass
           ? data.routineDayId.value
           : this.routineDayId,
       startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      activeDurationSeconds: data.activeDurationSeconds.present
+          ? data.activeDurationSeconds.value
+          : this.activeDurationSeconds,
+      timerStartedAt: data.timerStartedAt.present
+          ? data.timerStartedAt.value
+          : this.timerStartedAt,
       completedAt: data.completedAt.present
           ? data.completedAt.value
           : this.completedAt,
@@ -3835,6 +4080,8 @@ class WorkoutSessionsLocalData extends DataClass
           ..write('name: $name, ')
           ..write('routineDayId: $routineDayId, ')
           ..write('startedAt: $startedAt, ')
+          ..write('activeDurationSeconds: $activeDurationSeconds, ')
+          ..write('timerStartedAt: $timerStartedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
@@ -3853,6 +4100,8 @@ class WorkoutSessionsLocalData extends DataClass
     name,
     routineDayId,
     startedAt,
+    activeDurationSeconds,
+    timerStartedAt,
     completedAt,
     notes,
     createdAt,
@@ -3870,6 +4119,8 @@ class WorkoutSessionsLocalData extends DataClass
           other.name == this.name &&
           other.routineDayId == this.routineDayId &&
           other.startedAt == this.startedAt &&
+          other.activeDurationSeconds == this.activeDurationSeconds &&
+          other.timerStartedAt == this.timerStartedAt &&
           other.completedAt == this.completedAt &&
           other.notes == this.notes &&
           other.createdAt == this.createdAt &&
@@ -3886,6 +4137,8 @@ class WorkoutSessionsLocalCompanion
   final Value<String> name;
   final Value<String?> routineDayId;
   final Value<DateTime> startedAt;
+  final Value<int> activeDurationSeconds;
+  final Value<DateTime?> timerStartedAt;
   final Value<DateTime?> completedAt;
   final Value<String?> notes;
   final Value<DateTime> createdAt;
@@ -3900,6 +4153,8 @@ class WorkoutSessionsLocalCompanion
     this.name = const Value.absent(),
     this.routineDayId = const Value.absent(),
     this.startedAt = const Value.absent(),
+    this.activeDurationSeconds = const Value.absent(),
+    this.timerStartedAt = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.notes = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -3915,6 +4170,8 @@ class WorkoutSessionsLocalCompanion
     required String name,
     this.routineDayId = const Value.absent(),
     required DateTime startedAt,
+    this.activeDurationSeconds = const Value.absent(),
+    this.timerStartedAt = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.notes = const Value.absent(),
     required DateTime createdAt,
@@ -3935,6 +4192,8 @@ class WorkoutSessionsLocalCompanion
     Expression<String>? name,
     Expression<String>? routineDayId,
     Expression<DateTime>? startedAt,
+    Expression<int>? activeDurationSeconds,
+    Expression<DateTime>? timerStartedAt,
     Expression<DateTime>? completedAt,
     Expression<String>? notes,
     Expression<DateTime>? createdAt,
@@ -3950,6 +4209,9 @@ class WorkoutSessionsLocalCompanion
       if (name != null) 'name': name,
       if (routineDayId != null) 'routine_day_id': routineDayId,
       if (startedAt != null) 'started_at': startedAt,
+      if (activeDurationSeconds != null)
+        'active_duration_seconds': activeDurationSeconds,
+      if (timerStartedAt != null) 'timer_started_at': timerStartedAt,
       if (completedAt != null) 'completed_at': completedAt,
       if (notes != null) 'notes': notes,
       if (createdAt != null) 'created_at': createdAt,
@@ -3967,6 +4229,8 @@ class WorkoutSessionsLocalCompanion
     Value<String>? name,
     Value<String?>? routineDayId,
     Value<DateTime>? startedAt,
+    Value<int>? activeDurationSeconds,
+    Value<DateTime?>? timerStartedAt,
     Value<DateTime?>? completedAt,
     Value<String?>? notes,
     Value<DateTime>? createdAt,
@@ -3982,6 +4246,9 @@ class WorkoutSessionsLocalCompanion
       name: name ?? this.name,
       routineDayId: routineDayId ?? this.routineDayId,
       startedAt: startedAt ?? this.startedAt,
+      activeDurationSeconds:
+          activeDurationSeconds ?? this.activeDurationSeconds,
+      timerStartedAt: timerStartedAt ?? this.timerStartedAt,
       completedAt: completedAt ?? this.completedAt,
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
@@ -4010,6 +4277,14 @@ class WorkoutSessionsLocalCompanion
     }
     if (startedAt.present) {
       map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (activeDurationSeconds.present) {
+      map['active_duration_seconds'] = Variable<int>(
+        activeDurationSeconds.value,
+      );
+    }
+    if (timerStartedAt.present) {
+      map['timer_started_at'] = Variable<DateTime>(timerStartedAt.value);
     }
     if (completedAt.present) {
       map['completed_at'] = Variable<DateTime>(completedAt.value);
@@ -4046,6 +4321,8 @@ class WorkoutSessionsLocalCompanion
           ..write('name: $name, ')
           ..write('routineDayId: $routineDayId, ')
           ..write('startedAt: $startedAt, ')
+          ..write('activeDurationSeconds: $activeDurationSeconds, ')
+          ..write('timerStartedAt: $timerStartedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('notes: $notes, ')
           ..write('createdAt: $createdAt, ')
@@ -6535,6 +6812,928 @@ class SyncStateLocalCompanion extends UpdateCompanion<SyncStateLocalData> {
   }
 }
 
+class $NotificationsInboxLocalTable extends NotificationsInboxLocal
+    with TableInfo<$NotificationsInboxLocalTable, NotificationsInboxLocalData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotificationsInboxLocalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadJsonMeta = const VerificationMeta(
+    'payloadJson',
+  );
+  @override
+  late final GeneratedColumn<String> payloadJson = GeneratedColumn<String>(
+    'payload_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _readAtMeta = const VerificationMeta('readAt');
+  @override
+  late final GeneratedColumn<DateTime> readAt = GeneratedColumn<DateTime>(
+    'read_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    type,
+    title,
+    body,
+    payloadJson,
+    createdAt,
+    readAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notifications_inbox_local';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NotificationsInboxLocalData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('payload_json')) {
+      context.handle(
+        _payloadJsonMeta,
+        payloadJson.isAcceptableOrUnknown(
+          data['payload_json']!,
+          _payloadJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('read_at')) {
+      context.handle(
+        _readAtMeta,
+        readAt.isAcceptableOrUnknown(data['read_at']!, _readAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotificationsInboxLocalData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotificationsInboxLocalData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      payloadJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload_json'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      readAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}read_at'],
+      ),
+    );
+  }
+
+  @override
+  $NotificationsInboxLocalTable createAlias(String alias) {
+    return $NotificationsInboxLocalTable(attachedDatabase, alias);
+  }
+}
+
+class NotificationsInboxLocalData extends DataClass
+    implements Insertable<NotificationsInboxLocalData> {
+  final String id;
+  final String type;
+  final String title;
+  final String body;
+  final String? payloadJson;
+  final DateTime createdAt;
+  final DateTime? readAt;
+  const NotificationsInboxLocalData({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.body,
+    this.payloadJson,
+    required this.createdAt,
+    this.readAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['type'] = Variable<String>(type);
+    map['title'] = Variable<String>(title);
+    map['body'] = Variable<String>(body);
+    if (!nullToAbsent || payloadJson != null) {
+      map['payload_json'] = Variable<String>(payloadJson);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || readAt != null) {
+      map['read_at'] = Variable<DateTime>(readAt);
+    }
+    return map;
+  }
+
+  NotificationsInboxLocalCompanion toCompanion(bool nullToAbsent) {
+    return NotificationsInboxLocalCompanion(
+      id: Value(id),
+      type: Value(type),
+      title: Value(title),
+      body: Value(body),
+      payloadJson: payloadJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payloadJson),
+      createdAt: Value(createdAt),
+      readAt: readAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readAt),
+    );
+  }
+
+  factory NotificationsInboxLocalData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotificationsInboxLocalData(
+      id: serializer.fromJson<String>(json['id']),
+      type: serializer.fromJson<String>(json['type']),
+      title: serializer.fromJson<String>(json['title']),
+      body: serializer.fromJson<String>(json['body']),
+      payloadJson: serializer.fromJson<String?>(json['payloadJson']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      readAt: serializer.fromJson<DateTime?>(json['readAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'type': serializer.toJson<String>(type),
+      'title': serializer.toJson<String>(title),
+      'body': serializer.toJson<String>(body),
+      'payloadJson': serializer.toJson<String?>(payloadJson),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'readAt': serializer.toJson<DateTime?>(readAt),
+    };
+  }
+
+  NotificationsInboxLocalData copyWith({
+    String? id,
+    String? type,
+    String? title,
+    String? body,
+    Value<String?> payloadJson = const Value.absent(),
+    DateTime? createdAt,
+    Value<DateTime?> readAt = const Value.absent(),
+  }) => NotificationsInboxLocalData(
+    id: id ?? this.id,
+    type: type ?? this.type,
+    title: title ?? this.title,
+    body: body ?? this.body,
+    payloadJson: payloadJson.present ? payloadJson.value : this.payloadJson,
+    createdAt: createdAt ?? this.createdAt,
+    readAt: readAt.present ? readAt.value : this.readAt,
+  );
+  NotificationsInboxLocalData copyWithCompanion(
+    NotificationsInboxLocalCompanion data,
+  ) {
+    return NotificationsInboxLocalData(
+      id: data.id.present ? data.id.value : this.id,
+      type: data.type.present ? data.type.value : this.type,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      payloadJson: data.payloadJson.present
+          ? data.payloadJson.value
+          : this.payloadJson,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      readAt: data.readAt.present ? data.readAt.value : this.readAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationsInboxLocalData(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('readAt: $readAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, type, title, body, payloadJson, createdAt, readAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotificationsInboxLocalData &&
+          other.id == this.id &&
+          other.type == this.type &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.payloadJson == this.payloadJson &&
+          other.createdAt == this.createdAt &&
+          other.readAt == this.readAt);
+}
+
+class NotificationsInboxLocalCompanion
+    extends UpdateCompanion<NotificationsInboxLocalData> {
+  final Value<String> id;
+  final Value<String> type;
+  final Value<String> title;
+  final Value<String> body;
+  final Value<String?> payloadJson;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> readAt;
+  final Value<int> rowid;
+  const NotificationsInboxLocalCompanion({
+    this.id = const Value.absent(),
+    this.type = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.payloadJson = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.readAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotificationsInboxLocalCompanion.insert({
+    required String id,
+    required String type,
+    required String title,
+    required String body,
+    this.payloadJson = const Value.absent(),
+    required DateTime createdAt,
+    this.readAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       type = Value(type),
+       title = Value(title),
+       body = Value(body),
+       createdAt = Value(createdAt);
+  static Insertable<NotificationsInboxLocalData> custom({
+    Expression<String>? id,
+    Expression<String>? type,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<String>? payloadJson,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? readAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (type != null) 'type': type,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (payloadJson != null) 'payload_json': payloadJson,
+      if (createdAt != null) 'created_at': createdAt,
+      if (readAt != null) 'read_at': readAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotificationsInboxLocalCompanion copyWith({
+    Value<String>? id,
+    Value<String>? type,
+    Value<String>? title,
+    Value<String>? body,
+    Value<String?>? payloadJson,
+    Value<DateTime>? createdAt,
+    Value<DateTime?>? readAt,
+    Value<int>? rowid,
+  }) {
+    return NotificationsInboxLocalCompanion(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      payloadJson: payloadJson ?? this.payloadJson,
+      createdAt: createdAt ?? this.createdAt,
+      readAt: readAt ?? this.readAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (payloadJson.present) {
+      map['payload_json'] = Variable<String>(payloadJson.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (readAt.present) {
+      map['read_at'] = Variable<DateTime>(readAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationsInboxLocalCompanion(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('payloadJson: $payloadJson, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('readAt: $readAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $NotificationSettingsLocalTable extends NotificationSettingsLocal
+    with
+        TableInfo<
+          $NotificationSettingsLocalTable,
+          NotificationSettingsLocalData
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotificationSettingsLocalTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _notificationsEnabledMeta =
+      const VerificationMeta('notificationsEnabled');
+  @override
+  late final GeneratedColumn<bool> notificationsEnabled = GeneratedColumn<bool>(
+    'notifications_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("notifications_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _restAlertsEnabledMeta = const VerificationMeta(
+    'restAlertsEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> restAlertsEnabled = GeneratedColumn<bool>(
+    'rest_alerts_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("rest_alerts_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _workoutRemindersEnabledMeta =
+      const VerificationMeta('workoutRemindersEnabled');
+  @override
+  late final GeneratedColumn<bool> workoutRemindersEnabled =
+      GeneratedColumn<bool>(
+        'workout_reminders_enabled',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("workout_reminders_enabled" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
+  static const VerificationMeta _permissionStatusMeta = const VerificationMeta(
+    'permissionStatus',
+  );
+  @override
+  late final GeneratedColumn<String> permissionStatus = GeneratedColumn<String>(
+    'permission_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('unknown'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    notificationsEnabled,
+    restAlertsEnabled,
+    workoutRemindersEnabled,
+    permissionStatus,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notification_settings_local';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NotificationSettingsLocalData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('notifications_enabled')) {
+      context.handle(
+        _notificationsEnabledMeta,
+        notificationsEnabled.isAcceptableOrUnknown(
+          data['notifications_enabled']!,
+          _notificationsEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('rest_alerts_enabled')) {
+      context.handle(
+        _restAlertsEnabledMeta,
+        restAlertsEnabled.isAcceptableOrUnknown(
+          data['rest_alerts_enabled']!,
+          _restAlertsEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('workout_reminders_enabled')) {
+      context.handle(
+        _workoutRemindersEnabledMeta,
+        workoutRemindersEnabled.isAcceptableOrUnknown(
+          data['workout_reminders_enabled']!,
+          _workoutRemindersEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('permission_status')) {
+      context.handle(
+        _permissionStatusMeta,
+        permissionStatus.isAcceptableOrUnknown(
+          data['permission_status']!,
+          _permissionStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NotificationSettingsLocalData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NotificationSettingsLocalData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      notificationsEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notifications_enabled'],
+      )!,
+      restAlertsEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}rest_alerts_enabled'],
+      )!,
+      workoutRemindersEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}workout_reminders_enabled'],
+      )!,
+      permissionStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}permission_status'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $NotificationSettingsLocalTable createAlias(String alias) {
+    return $NotificationSettingsLocalTable(attachedDatabase, alias);
+  }
+}
+
+class NotificationSettingsLocalData extends DataClass
+    implements Insertable<NotificationSettingsLocalData> {
+  final String id;
+  final bool notificationsEnabled;
+  final bool restAlertsEnabled;
+  final bool workoutRemindersEnabled;
+  final String permissionStatus;
+  final DateTime updatedAt;
+  const NotificationSettingsLocalData({
+    required this.id,
+    required this.notificationsEnabled,
+    required this.restAlertsEnabled,
+    required this.workoutRemindersEnabled,
+    required this.permissionStatus,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['notifications_enabled'] = Variable<bool>(notificationsEnabled);
+    map['rest_alerts_enabled'] = Variable<bool>(restAlertsEnabled);
+    map['workout_reminders_enabled'] = Variable<bool>(workoutRemindersEnabled);
+    map['permission_status'] = Variable<String>(permissionStatus);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  NotificationSettingsLocalCompanion toCompanion(bool nullToAbsent) {
+    return NotificationSettingsLocalCompanion(
+      id: Value(id),
+      notificationsEnabled: Value(notificationsEnabled),
+      restAlertsEnabled: Value(restAlertsEnabled),
+      workoutRemindersEnabled: Value(workoutRemindersEnabled),
+      permissionStatus: Value(permissionStatus),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory NotificationSettingsLocalData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NotificationSettingsLocalData(
+      id: serializer.fromJson<String>(json['id']),
+      notificationsEnabled: serializer.fromJson<bool>(
+        json['notificationsEnabled'],
+      ),
+      restAlertsEnabled: serializer.fromJson<bool>(json['restAlertsEnabled']),
+      workoutRemindersEnabled: serializer.fromJson<bool>(
+        json['workoutRemindersEnabled'],
+      ),
+      permissionStatus: serializer.fromJson<String>(json['permissionStatus']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'notificationsEnabled': serializer.toJson<bool>(notificationsEnabled),
+      'restAlertsEnabled': serializer.toJson<bool>(restAlertsEnabled),
+      'workoutRemindersEnabled': serializer.toJson<bool>(
+        workoutRemindersEnabled,
+      ),
+      'permissionStatus': serializer.toJson<String>(permissionStatus),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  NotificationSettingsLocalData copyWith({
+    String? id,
+    bool? notificationsEnabled,
+    bool? restAlertsEnabled,
+    bool? workoutRemindersEnabled,
+    String? permissionStatus,
+    DateTime? updatedAt,
+  }) => NotificationSettingsLocalData(
+    id: id ?? this.id,
+    notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+    restAlertsEnabled: restAlertsEnabled ?? this.restAlertsEnabled,
+    workoutRemindersEnabled:
+        workoutRemindersEnabled ?? this.workoutRemindersEnabled,
+    permissionStatus: permissionStatus ?? this.permissionStatus,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  NotificationSettingsLocalData copyWithCompanion(
+    NotificationSettingsLocalCompanion data,
+  ) {
+    return NotificationSettingsLocalData(
+      id: data.id.present ? data.id.value : this.id,
+      notificationsEnabled: data.notificationsEnabled.present
+          ? data.notificationsEnabled.value
+          : this.notificationsEnabled,
+      restAlertsEnabled: data.restAlertsEnabled.present
+          ? data.restAlertsEnabled.value
+          : this.restAlertsEnabled,
+      workoutRemindersEnabled: data.workoutRemindersEnabled.present
+          ? data.workoutRemindersEnabled.value
+          : this.workoutRemindersEnabled,
+      permissionStatus: data.permissionStatus.present
+          ? data.permissionStatus.value
+          : this.permissionStatus,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationSettingsLocalData(')
+          ..write('id: $id, ')
+          ..write('notificationsEnabled: $notificationsEnabled, ')
+          ..write('restAlertsEnabled: $restAlertsEnabled, ')
+          ..write('workoutRemindersEnabled: $workoutRemindersEnabled, ')
+          ..write('permissionStatus: $permissionStatus, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    notificationsEnabled,
+    restAlertsEnabled,
+    workoutRemindersEnabled,
+    permissionStatus,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NotificationSettingsLocalData &&
+          other.id == this.id &&
+          other.notificationsEnabled == this.notificationsEnabled &&
+          other.restAlertsEnabled == this.restAlertsEnabled &&
+          other.workoutRemindersEnabled == this.workoutRemindersEnabled &&
+          other.permissionStatus == this.permissionStatus &&
+          other.updatedAt == this.updatedAt);
+}
+
+class NotificationSettingsLocalCompanion
+    extends UpdateCompanion<NotificationSettingsLocalData> {
+  final Value<String> id;
+  final Value<bool> notificationsEnabled;
+  final Value<bool> restAlertsEnabled;
+  final Value<bool> workoutRemindersEnabled;
+  final Value<String> permissionStatus;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const NotificationSettingsLocalCompanion({
+    this.id = const Value.absent(),
+    this.notificationsEnabled = const Value.absent(),
+    this.restAlertsEnabled = const Value.absent(),
+    this.workoutRemindersEnabled = const Value.absent(),
+    this.permissionStatus = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotificationSettingsLocalCompanion.insert({
+    required String id,
+    this.notificationsEnabled = const Value.absent(),
+    this.restAlertsEnabled = const Value.absent(),
+    this.workoutRemindersEnabled = const Value.absent(),
+    this.permissionStatus = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       updatedAt = Value(updatedAt);
+  static Insertable<NotificationSettingsLocalData> custom({
+    Expression<String>? id,
+    Expression<bool>? notificationsEnabled,
+    Expression<bool>? restAlertsEnabled,
+    Expression<bool>? workoutRemindersEnabled,
+    Expression<String>? permissionStatus,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (notificationsEnabled != null)
+        'notifications_enabled': notificationsEnabled,
+      if (restAlertsEnabled != null) 'rest_alerts_enabled': restAlertsEnabled,
+      if (workoutRemindersEnabled != null)
+        'workout_reminders_enabled': workoutRemindersEnabled,
+      if (permissionStatus != null) 'permission_status': permissionStatus,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotificationSettingsLocalCompanion copyWith({
+    Value<String>? id,
+    Value<bool>? notificationsEnabled,
+    Value<bool>? restAlertsEnabled,
+    Value<bool>? workoutRemindersEnabled,
+    Value<String>? permissionStatus,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return NotificationSettingsLocalCompanion(
+      id: id ?? this.id,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      restAlertsEnabled: restAlertsEnabled ?? this.restAlertsEnabled,
+      workoutRemindersEnabled:
+          workoutRemindersEnabled ?? this.workoutRemindersEnabled,
+      permissionStatus: permissionStatus ?? this.permissionStatus,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (notificationsEnabled.present) {
+      map['notifications_enabled'] = Variable<bool>(notificationsEnabled.value);
+    }
+    if (restAlertsEnabled.present) {
+      map['rest_alerts_enabled'] = Variable<bool>(restAlertsEnabled.value);
+    }
+    if (workoutRemindersEnabled.present) {
+      map['workout_reminders_enabled'] = Variable<bool>(
+        workoutRemindersEnabled.value,
+      );
+    }
+    if (permissionStatus.present) {
+      map['permission_status'] = Variable<String>(permissionStatus.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotificationSettingsLocalCompanion(')
+          ..write('id: $id, ')
+          ..write('notificationsEnabled: $notificationsEnabled, ')
+          ..write('restAlertsEnabled: $restAlertsEnabled, ')
+          ..write('workoutRemindersEnabled: $workoutRemindersEnabled, ')
+          ..write('permissionStatus: $permissionStatus, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6555,6 +7754,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $SyncQueueLocalTable syncQueueLocal = $SyncQueueLocalTable(this);
   late final $SyncStateLocalTable syncStateLocal = $SyncStateLocalTable(this);
+  late final $NotificationsInboxLocalTable notificationsInboxLocal =
+      $NotificationsInboxLocalTable(this);
+  late final $NotificationSettingsLocalTable notificationSettingsLocal =
+      $NotificationSettingsLocalTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6570,6 +7773,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workoutSetsLocal,
     syncQueueLocal,
     syncStateLocal,
+    notificationsInboxLocal,
+    notificationSettingsLocal,
   ];
 }
 
@@ -7851,6 +9056,9 @@ typedef $$RoutineDaysLocalTableCreateCompanionBuilder =
       required String routineId,
       Value<String> weekdayKey,
       required String title,
+      Value<bool> reminderEnabled,
+      Value<int?> reminderHour,
+      Value<int?> reminderMinute,
       Value<int> sequenceOrder,
       required DateTime createdAt,
       required DateTime updatedAt,
@@ -7865,6 +9073,9 @@ typedef $$RoutineDaysLocalTableUpdateCompanionBuilder =
       Value<String> routineId,
       Value<String> weekdayKey,
       Value<String> title,
+      Value<bool> reminderEnabled,
+      Value<int?> reminderHour,
+      Value<int?> reminderMinute,
       Value<int> sequenceOrder,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
@@ -7959,6 +9170,21 @@ class $$RoutineDaysLocalTableFilterComposer
 
   ColumnFilters<String> get title => $composableBuilder(
     column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderHour => $composableBuilder(
+    column: $table.reminderHour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderMinute => $composableBuilder(
+    column: $table.reminderMinute,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8067,6 +9293,21 @@ class $$RoutineDaysLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderHour => $composableBuilder(
+    column: $table.reminderHour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderMinute => $composableBuilder(
+    column: $table.reminderMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sequenceOrder => $composableBuilder(
     column: $table.sequenceOrder,
     builder: (column) => ColumnOrderings(column),
@@ -8140,6 +9381,21 @@ class $$RoutineDaysLocalTableAnnotationComposer
 
   GeneratedColumn<String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderHour => $composableBuilder(
+    column: $table.reminderHour,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderMinute => $composableBuilder(
+    column: $table.reminderMinute,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get sequenceOrder => $composableBuilder(
     column: $table.sequenceOrder,
@@ -8253,6 +9509,9 @@ class $$RoutineDaysLocalTableTableManager
                 Value<String> routineId = const Value.absent(),
                 Value<String> weekdayKey = const Value.absent(),
                 Value<String> title = const Value.absent(),
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int?> reminderHour = const Value.absent(),
+                Value<int?> reminderMinute = const Value.absent(),
                 Value<int> sequenceOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -8265,6 +9524,9 @@ class $$RoutineDaysLocalTableTableManager
                 routineId: routineId,
                 weekdayKey: weekdayKey,
                 title: title,
+                reminderEnabled: reminderEnabled,
+                reminderHour: reminderHour,
+                reminderMinute: reminderMinute,
                 sequenceOrder: sequenceOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -8279,6 +9541,9 @@ class $$RoutineDaysLocalTableTableManager
                 required String routineId,
                 Value<String> weekdayKey = const Value.absent(),
                 required String title,
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int?> reminderHour = const Value.absent(),
+                Value<int?> reminderMinute = const Value.absent(),
                 Value<int> sequenceOrder = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
@@ -8291,6 +9556,9 @@ class $$RoutineDaysLocalTableTableManager
                 routineId: routineId,
                 weekdayKey: weekdayKey,
                 title: title,
+                reminderEnabled: reminderEnabled,
+                reminderHour: reminderHour,
+                reminderMinute: reminderMinute,
                 sequenceOrder: sequenceOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -9031,6 +10299,8 @@ typedef $$WorkoutSessionsLocalTableCreateCompanionBuilder =
       required String name,
       Value<String?> routineDayId,
       required DateTime startedAt,
+      Value<int> activeDurationSeconds,
+      Value<DateTime?> timerStartedAt,
       Value<DateTime?> completedAt,
       Value<String?> notes,
       required DateTime createdAt,
@@ -9047,6 +10317,8 @@ typedef $$WorkoutSessionsLocalTableUpdateCompanionBuilder =
       Value<String> name,
       Value<String?> routineDayId,
       Value<DateTime> startedAt,
+      Value<int> activeDurationSeconds,
+      Value<DateTime?> timerStartedAt,
       Value<DateTime?> completedAt,
       Value<String?> notes,
       Value<DateTime> createdAt,
@@ -9130,6 +10402,16 @@ class $$WorkoutSessionsLocalTableFilterComposer
 
   ColumnFilters<DateTime> get startedAt => $composableBuilder(
     column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get activeDurationSeconds => $composableBuilder(
+    column: $table.activeDurationSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get timerStartedAt => $composableBuilder(
+    column: $table.timerStartedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9232,6 +10514,16 @@ class $$WorkoutSessionsLocalTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get activeDurationSeconds => $composableBuilder(
+    column: $table.activeDurationSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get timerStartedAt => $composableBuilder(
+    column: $table.timerStartedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get completedAt => $composableBuilder(
     column: $table.completedAt,
     builder: (column) => ColumnOrderings(column),
@@ -9293,6 +10585,16 @@ class $$WorkoutSessionsLocalTableAnnotationComposer
 
   GeneratedColumn<DateTime> get startedAt =>
       $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get activeDurationSeconds => $composableBuilder(
+    column: $table.activeDurationSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get timerStartedAt => $composableBuilder(
+    column: $table.timerStartedAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<DateTime> get completedAt => $composableBuilder(
     column: $table.completedAt,
@@ -9392,6 +10694,8 @@ class $$WorkoutSessionsLocalTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<String?> routineDayId = const Value.absent(),
                 Value<DateTime> startedAt = const Value.absent(),
+                Value<int> activeDurationSeconds = const Value.absent(),
+                Value<DateTime?> timerStartedAt = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -9406,6 +10710,8 @@ class $$WorkoutSessionsLocalTableTableManager
                 name: name,
                 routineDayId: routineDayId,
                 startedAt: startedAt,
+                activeDurationSeconds: activeDurationSeconds,
+                timerStartedAt: timerStartedAt,
                 completedAt: completedAt,
                 notes: notes,
                 createdAt: createdAt,
@@ -9422,6 +10728,8 @@ class $$WorkoutSessionsLocalTableTableManager
                 required String name,
                 Value<String?> routineDayId = const Value.absent(),
                 required DateTime startedAt,
+                Value<int> activeDurationSeconds = const Value.absent(),
+                Value<DateTime?> timerStartedAt = const Value.absent(),
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 required DateTime createdAt,
@@ -9436,6 +10744,8 @@ class $$WorkoutSessionsLocalTableTableManager
                 name: name,
                 routineDayId: routineDayId,
                 startedAt: startedAt,
+                activeDurationSeconds: activeDurationSeconds,
+                timerStartedAt: timerStartedAt,
                 completedAt: completedAt,
                 notes: notes,
                 createdAt: createdAt,
@@ -11205,6 +12515,511 @@ typedef $$SyncStateLocalTableProcessedTableManager =
       SyncStateLocalData,
       PrefetchHooks Function()
     >;
+typedef $$NotificationsInboxLocalTableCreateCompanionBuilder =
+    NotificationsInboxLocalCompanion Function({
+      required String id,
+      required String type,
+      required String title,
+      required String body,
+      Value<String?> payloadJson,
+      required DateTime createdAt,
+      Value<DateTime?> readAt,
+      Value<int> rowid,
+    });
+typedef $$NotificationsInboxLocalTableUpdateCompanionBuilder =
+    NotificationsInboxLocalCompanion Function({
+      Value<String> id,
+      Value<String> type,
+      Value<String> title,
+      Value<String> body,
+      Value<String?> payloadJson,
+      Value<DateTime> createdAt,
+      Value<DateTime?> readAt,
+      Value<int> rowid,
+    });
+
+class $$NotificationsInboxLocalTableFilterComposer
+    extends Composer<_$AppDatabase, $NotificationsInboxLocalTable> {
+  $$NotificationsInboxLocalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NotificationsInboxLocalTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotificationsInboxLocalTable> {
+  $$NotificationsInboxLocalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get readAt => $composableBuilder(
+    column: $table.readAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NotificationsInboxLocalTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotificationsInboxLocalTable> {
+  $$NotificationsInboxLocalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get payloadJson => $composableBuilder(
+    column: $table.payloadJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get readAt =>
+      $composableBuilder(column: $table.readAt, builder: (column) => column);
+}
+
+class $$NotificationsInboxLocalTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NotificationsInboxLocalTable,
+          NotificationsInboxLocalData,
+          $$NotificationsInboxLocalTableFilterComposer,
+          $$NotificationsInboxLocalTableOrderingComposer,
+          $$NotificationsInboxLocalTableAnnotationComposer,
+          $$NotificationsInboxLocalTableCreateCompanionBuilder,
+          $$NotificationsInboxLocalTableUpdateCompanionBuilder,
+          (
+            NotificationsInboxLocalData,
+            BaseReferences<
+              _$AppDatabase,
+              $NotificationsInboxLocalTable,
+              NotificationsInboxLocalData
+            >,
+          ),
+          NotificationsInboxLocalData,
+          PrefetchHooks Function()
+        > {
+  $$NotificationsInboxLocalTableTableManager(
+    _$AppDatabase db,
+    $NotificationsInboxLocalTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotificationsInboxLocalTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$NotificationsInboxLocalTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$NotificationsInboxLocalTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String?> payloadJson = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationsInboxLocalCompanion(
+                id: id,
+                type: type,
+                title: title,
+                body: body,
+                payloadJson: payloadJson,
+                createdAt: createdAt,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String type,
+                required String title,
+                required String body,
+                Value<String?> payloadJson = const Value.absent(),
+                required DateTime createdAt,
+                Value<DateTime?> readAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationsInboxLocalCompanion.insert(
+                id: id,
+                type: type,
+                title: title,
+                body: body,
+                payloadJson: payloadJson,
+                createdAt: createdAt,
+                readAt: readAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NotificationsInboxLocalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NotificationsInboxLocalTable,
+      NotificationsInboxLocalData,
+      $$NotificationsInboxLocalTableFilterComposer,
+      $$NotificationsInboxLocalTableOrderingComposer,
+      $$NotificationsInboxLocalTableAnnotationComposer,
+      $$NotificationsInboxLocalTableCreateCompanionBuilder,
+      $$NotificationsInboxLocalTableUpdateCompanionBuilder,
+      (
+        NotificationsInboxLocalData,
+        BaseReferences<
+          _$AppDatabase,
+          $NotificationsInboxLocalTable,
+          NotificationsInboxLocalData
+        >,
+      ),
+      NotificationsInboxLocalData,
+      PrefetchHooks Function()
+    >;
+typedef $$NotificationSettingsLocalTableCreateCompanionBuilder =
+    NotificationSettingsLocalCompanion Function({
+      required String id,
+      Value<bool> notificationsEnabled,
+      Value<bool> restAlertsEnabled,
+      Value<bool> workoutRemindersEnabled,
+      Value<String> permissionStatus,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$NotificationSettingsLocalTableUpdateCompanionBuilder =
+    NotificationSettingsLocalCompanion Function({
+      Value<String> id,
+      Value<bool> notificationsEnabled,
+      Value<bool> restAlertsEnabled,
+      Value<bool> workoutRemindersEnabled,
+      Value<String> permissionStatus,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$NotificationSettingsLocalTableFilterComposer
+    extends Composer<_$AppDatabase, $NotificationSettingsLocalTable> {
+  $$NotificationSettingsLocalTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notificationsEnabled => $composableBuilder(
+    column: $table.notificationsEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get restAlertsEnabled => $composableBuilder(
+    column: $table.restAlertsEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get workoutRemindersEnabled => $composableBuilder(
+    column: $table.workoutRemindersEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get permissionStatus => $composableBuilder(
+    column: $table.permissionStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NotificationSettingsLocalTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotificationSettingsLocalTable> {
+  $$NotificationSettingsLocalTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get notificationsEnabled => $composableBuilder(
+    column: $table.notificationsEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get restAlertsEnabled => $composableBuilder(
+    column: $table.restAlertsEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get workoutRemindersEnabled => $composableBuilder(
+    column: $table.workoutRemindersEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get permissionStatus => $composableBuilder(
+    column: $table.permissionStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NotificationSettingsLocalTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotificationSettingsLocalTable> {
+  $$NotificationSettingsLocalTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get notificationsEnabled => $composableBuilder(
+    column: $table.notificationsEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get restAlertsEnabled => $composableBuilder(
+    column: $table.restAlertsEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get workoutRemindersEnabled => $composableBuilder(
+    column: $table.workoutRemindersEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get permissionStatus => $composableBuilder(
+    column: $table.permissionStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$NotificationSettingsLocalTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NotificationSettingsLocalTable,
+          NotificationSettingsLocalData,
+          $$NotificationSettingsLocalTableFilterComposer,
+          $$NotificationSettingsLocalTableOrderingComposer,
+          $$NotificationSettingsLocalTableAnnotationComposer,
+          $$NotificationSettingsLocalTableCreateCompanionBuilder,
+          $$NotificationSettingsLocalTableUpdateCompanionBuilder,
+          (
+            NotificationSettingsLocalData,
+            BaseReferences<
+              _$AppDatabase,
+              $NotificationSettingsLocalTable,
+              NotificationSettingsLocalData
+            >,
+          ),
+          NotificationSettingsLocalData,
+          PrefetchHooks Function()
+        > {
+  $$NotificationSettingsLocalTableTableManager(
+    _$AppDatabase db,
+    $NotificationSettingsLocalTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotificationSettingsLocalTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$NotificationSettingsLocalTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$NotificationSettingsLocalTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<bool> notificationsEnabled = const Value.absent(),
+                Value<bool> restAlertsEnabled = const Value.absent(),
+                Value<bool> workoutRemindersEnabled = const Value.absent(),
+                Value<String> permissionStatus = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationSettingsLocalCompanion(
+                id: id,
+                notificationsEnabled: notificationsEnabled,
+                restAlertsEnabled: restAlertsEnabled,
+                workoutRemindersEnabled: workoutRemindersEnabled,
+                permissionStatus: permissionStatus,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<bool> notificationsEnabled = const Value.absent(),
+                Value<bool> restAlertsEnabled = const Value.absent(),
+                Value<bool> workoutRemindersEnabled = const Value.absent(),
+                Value<String> permissionStatus = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => NotificationSettingsLocalCompanion.insert(
+                id: id,
+                notificationsEnabled: notificationsEnabled,
+                restAlertsEnabled: restAlertsEnabled,
+                workoutRemindersEnabled: workoutRemindersEnabled,
+                permissionStatus: permissionStatus,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NotificationSettingsLocalTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NotificationSettingsLocalTable,
+      NotificationSettingsLocalData,
+      $$NotificationSettingsLocalTableFilterComposer,
+      $$NotificationSettingsLocalTableOrderingComposer,
+      $$NotificationSettingsLocalTableAnnotationComposer,
+      $$NotificationSettingsLocalTableCreateCompanionBuilder,
+      $$NotificationSettingsLocalTableUpdateCompanionBuilder,
+      (
+        NotificationSettingsLocalData,
+        BaseReferences<
+          _$AppDatabase,
+          $NotificationSettingsLocalTable,
+          NotificationSettingsLocalData
+        >,
+      ),
+      NotificationSettingsLocalData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11236,4 +13051,14 @@ class $AppDatabaseManager {
       $$SyncQueueLocalTableTableManager(_db, _db.syncQueueLocal);
   $$SyncStateLocalTableTableManager get syncStateLocal =>
       $$SyncStateLocalTableTableManager(_db, _db.syncStateLocal);
+  $$NotificationsInboxLocalTableTableManager get notificationsInboxLocal =>
+      $$NotificationsInboxLocalTableTableManager(
+        _db,
+        _db.notificationsInboxLocal,
+      );
+  $$NotificationSettingsLocalTableTableManager get notificationSettingsLocal =>
+      $$NotificationSettingsLocalTableTableManager(
+        _db,
+        _db.notificationSettingsLocal,
+      );
 }

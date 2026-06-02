@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 
+import '../providers/notifications_provider.dart';
 import '../../features/profile/presentation/providers/profile_providers.dart';
 import '../../features/workout/presentation/providers/workout_providers.dart';
 import '../sync/sync_service.dart';
@@ -17,6 +20,15 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
     await ref.read(workoutRepositoryProvider).seedExercisesIfEmpty();
     await ref.watch(profileBootstrapProvider.future);
     await ref.read(syncServiceProvider).syncNow();
+    unawaited(
+      ref.read(notificationBootstrapProvider.future).catchError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        debugPrint('notificationBootstrapProvider failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }),
+    );
   } catch (error, stackTrace) {
     if (SyncService.isRecoverableSchemaError(error)) {
       debugPrint(

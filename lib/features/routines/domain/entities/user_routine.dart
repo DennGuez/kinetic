@@ -23,6 +23,9 @@ class RoutineDayDraft {
   final String weekdayKey;
   final String weekdayLabel;
   final String title;
+  final bool reminderEnabled;
+  final int? reminderHour;
+  final int? reminderMinute;
   final List<RoutineExerciseDraft> exercises;
 
   const RoutineDayDraft({
@@ -30,8 +33,21 @@ class RoutineDayDraft {
     required this.weekdayKey,
     required this.weekdayLabel,
     required this.title,
+    required this.reminderEnabled,
+    required this.reminderHour,
+    required this.reminderMinute,
     required this.exercises,
   });
+
+  String get reminderSummary {
+    if (!reminderEnabled || reminderHour == null || reminderMinute == null) {
+      return 'Off';
+    }
+
+    final hour = reminderHour!.toString().padLeft(2, '0');
+    final minute = reminderMinute!.toString().padLeft(2, '0');
+    return '$weekdayLabel · $hour:$minute';
+  }
 }
 
 class UserRoutine {

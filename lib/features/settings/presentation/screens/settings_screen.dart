@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
+import '../../../../core/notifications/notifications_repository.dart';
+import '../../../../core/providers/notifications_provider.dart';
 import '../../../../core/providers/session_provider.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
+import '../../../routines/presentation/providers/routine_providers.dart';
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 
@@ -14,6 +17,10 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(currentProfileProvider).asData?.value;
+    final notificationSettings = ref
+        .watch(notificationSettingsProvider)
+        .asData
+        ?.value;
     final avatarUrl = profile?.avatarUrl;
     final name = profile?.resolvedName ?? 'Guest User';
     final membershipLabel = profile?.membershipLabel ?? 'Pro Member';
@@ -40,6 +47,9 @@ class SettingsScreen extends ConsumerWidget {
           const _SectionHeader('PREFERENCES'),
           const _PreferencesSection(),
           const SizedBox(height: 24),
+          const _SectionHeader('NOTIFICATIONS'),
+          _NotificationsSection(settings: notificationSettings),
+          const SizedBox(height: 24),
           const _SectionHeader('DATA MANAGEMENT'),
           const _DataManagementSection(),
           const SizedBox(height: 24),
@@ -51,6 +61,86 @@ class SettingsScreen extends ConsumerWidget {
                 context.go('/welcome');
               }
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NotificationsSection extends ConsumerWidget {
+  const _NotificationsSection({required this.settings});
+
+  final NotificationSettingsModel? settings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repository = ref.read(notificationsRepositoryProvider);
+    final scheduler = ref.read(reminderSchedulerProvider);
+    final routine = ref.watch(activeRoutineProvider).asData?.value;
+
+    Future<void> update({
+      bool? notificationsEnabled,
+      bool? restAlertsEnabled,
+      bool? workoutRemindersEnabled,
+    }) async {
+      var permissionStatus = settings?.permissionStatus ?? 'unknown';
+      final wantsNotifications =
+          notificationsEnabled ?? settings?.notificationsEnabled ?? true;
+      final wantsRest =
+          restAlertsEnabled ?? settings?.restAlertsEnabled ?? true;
+      final wantsWorkout =
+          workoutRemindersEnabled ?? settings?.workoutRemindersEnabled ?? true;
+
+      if ((wantsNotifications && wantsWorkout) ||
+          (wantsNotifications && wantsRest)) {
+        permissionStatus = await ref
+            .read(localNotificationsServiceProvider)
+            .requestPermissions();
+      }
+
+      await repository.updateSettings(
+        notificationsEnabled: notificationsEnabled,
+        restAlertsEnabled: restAlertsEnabled,
+        workoutRemindersEnabled: workoutRemindersEnabled,
+        permissionStatus: permissionStatus,
+      );
+      await scheduler.syncRoutineReminders(routine);
+      await scheduler.syncInboxFromRoutine(routine);
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
+      child: Column(
+        children: [
+          _SettingsTile(
+            icon: Icons.notifications_active_outlined,
+            title: 'Workout reminders',
+            subtitle: settings?.permissionStatus == 'denied'
+                ? 'Permission required'
+                : 'Weekly reminders from your routine days',
+            trailing: Switch(
+              value: settings?.workoutRemindersEnabled ?? true,
+              onChanged: (value) => update(workoutRemindersEnabled: value),
+              activeThumbColor: AppColors.primary,
+              activeTrackColor: AppColors.surfaceTint,
+            ),
+          ),
+          _SettingsTile(
+            icon: Icons.timer_outlined,
+            title: 'Rest timer alerts',
+            subtitle: 'Use vibration and local alerts when rest finishes',
+            trailing: Switch(
+              value: settings?.restAlertsEnabled ?? true,
+              onChanged: (value) => update(restAlertsEnabled: value),
+              activeThumbColor: AppColors.primary,
+              activeTrackColor: AppColors.surfaceTint,
+            ),
+            showBottomBorder: false,
           ),
         ],
       ),

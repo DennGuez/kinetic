@@ -105,9 +105,8 @@ class SyncService {
 
   Future<void> _uploadProfile(String userId) async {
     final row =
-        await (_database.select(_database.profilesLocal)..where(
-              (tbl) => tbl.id.equals(userId) & tbl.deletedAt.isNull(),
-            ))
+        await (_database.select(_database.profilesLocal)
+              ..where((tbl) => tbl.id.equals(userId) & tbl.deletedAt.isNull()))
             .getSingleOrNull();
     if (row == null) {
       return;
@@ -184,7 +183,7 @@ class SyncService {
         ? DateTime.now()
         : (DateTime.tryParse(
                 (jsonDecode(payload) as Map<String, dynamic>)['deleted_at']
-                    as String? ??
+                        as String? ??
                     '',
               ) ??
               DateTime.now());
@@ -310,7 +309,9 @@ class SyncService {
               id: id,
               createdBy: Value(userId),
               name: row['name'] as String,
-              category: Value(normalizeExerciseCategory(row['category'] as String?)),
+              category: Value(
+                normalizeExerciseCategory(row['category'] as String?),
+              ),
               description: Value(row['description'] as String?),
               isSystem: const Value(false),
               createdAt: _parseDate(row['created_at']) ?? DateTime.now(),
@@ -382,68 +383,86 @@ class SyncService {
       await _database.delete(_database.routinesLocal).go();
 
       final routineMap =
-          (payload['routine'] as Map<String, dynamic>?) ??
-          <String, dynamic>{};
+          (payload['routine'] as Map<String, dynamic>?) ?? <String, dynamic>{};
       final routineId = (routineMap['id'] as String?) ?? _uuid.v4();
-      await _database.into(_database.routinesLocal).insert(
-        RoutinesLocalCompanion.insert(
-          id: routineId,
-          userId: userId,
-          title: Value((routineMap['title'] as String?) ?? 'My Routine'),
-          isActive: const Value(true),
-          createdAt: _parseDate(routineMap['created_at']) ?? DateTime.now(),
-          updatedAt: _parseDate(response['updated_at']) ?? DateTime.now(),
-          syncStatus: const Value(SyncStatuses.synced),
-          lastSyncedAt: Value(DateTime.now()),
-        ),
-      );
+      await _database
+          .into(_database.routinesLocal)
+          .insert(
+            RoutinesLocalCompanion.insert(
+              id: routineId,
+              userId: userId,
+              title: Value((routineMap['title'] as String?) ?? 'My Routine'),
+              isActive: const Value(true),
+              createdAt: _parseDate(routineMap['created_at']) ?? DateTime.now(),
+              updatedAt: _parseDate(response['updated_at']) ?? DateTime.now(),
+              syncStatus: const Value(SyncStatuses.synced),
+              lastSyncedAt: Value(DateTime.now()),
+            ),
+          );
 
       final days = (routineMap['days'] as List<dynamic>? ?? const []);
       for (final item in days) {
         final day = item as Map<String, dynamic>;
         final dayId = (day['id'] as String?) ?? _uuid.v4();
-        await _database.into(_database.routineDaysLocal).insert(
-          RoutineDaysLocalCompanion.insert(
-            id: dayId,
-            routineId: routineId,
-            weekdayKey: Value(
-              _normalizeWeekdayForSync(day['weekday_key'] as String? ?? 'monday'),
-            ),
-            title: day['title'] as String? ?? 'Workout',
-            sequenceOrder: Value((day['sequence_order'] as num?)?.toInt() ?? 0),
-            createdAt: _parseDate(day['created_at']) ?? DateTime.now(),
-            updatedAt: _parseDate(day['updated_at']) ?? DateTime.now(),
-            syncStatus: const Value(SyncStatuses.synced),
-            lastSyncedAt: Value(DateTime.now()),
-          ),
-        );
+        await _database
+            .into(_database.routineDaysLocal)
+            .insert(
+              RoutineDaysLocalCompanion.insert(
+                id: dayId,
+                routineId: routineId,
+                weekdayKey: Value(
+                  _normalizeWeekdayForSync(
+                    day['weekday_key'] as String? ?? 'monday',
+                  ),
+                ),
+                title: day['title'] as String? ?? 'Workout',
+                reminderEnabled: Value(
+                  (day['reminder_enabled'] as bool?) ?? false,
+                ),
+                reminderHour: Value((day['reminder_hour'] as num?)?.toInt()),
+                reminderMinute: Value(
+                  (day['reminder_minute'] as num?)?.toInt(),
+                ),
+                sequenceOrder: Value(
+                  (day['sequence_order'] as num?)?.toInt() ?? 0,
+                ),
+                createdAt: _parseDate(day['created_at']) ?? DateTime.now(),
+                updatedAt: _parseDate(day['updated_at']) ?? DateTime.now(),
+                syncStatus: const Value(SyncStatuses.synced),
+                lastSyncedAt: Value(DateTime.now()),
+              ),
+            );
 
         final exercises = (day['exercises'] as List<dynamic>? ?? const []);
         for (final exerciseItem in exercises) {
           final exercise = exerciseItem as Map<String, dynamic>;
-          await _database.into(_database.routineDayExercisesLocal).insert(
-            RoutineDayExercisesLocalCompanion.insert(
-              id: (exercise['id'] as String?) ?? _uuid.v4(),
-              routineDayId: dayId,
-              exerciseId: Value(exercise['exercise_id'] as String?),
-              exerciseName: exercise['name'] as String? ?? 'Exercise',
-              targetSets: Value((exercise['sets'] as num?)?.toInt() ?? 0),
-              targetReps: const Value(''),
-              targetWeightKg: Value(
-                (exercise['weight_kg'] as num?)?.toDouble(),
-              ),
-              restSeconds: Value(
-                (exercise['rest_seconds'] as num?)?.toInt(),
-              ),
-              sequenceOrder: Value(
-                (exercise['sequence_order'] as num?)?.toInt() ?? 0,
-              ),
-              createdAt: _parseDate(exercise['created_at']) ?? DateTime.now(),
-              updatedAt: _parseDate(exercise['updated_at']) ?? DateTime.now(),
-              syncStatus: const Value(SyncStatuses.synced),
-              lastSyncedAt: Value(DateTime.now()),
-            ),
-          );
+          await _database
+              .into(_database.routineDayExercisesLocal)
+              .insert(
+                RoutineDayExercisesLocalCompanion.insert(
+                  id: (exercise['id'] as String?) ?? _uuid.v4(),
+                  routineDayId: dayId,
+                  exerciseId: Value(exercise['exercise_id'] as String?),
+                  exerciseName: exercise['name'] as String? ?? 'Exercise',
+                  targetSets: Value((exercise['sets'] as num?)?.toInt() ?? 0),
+                  targetReps: const Value(''),
+                  targetWeightKg: Value(
+                    (exercise['weight_kg'] as num?)?.toDouble(),
+                  ),
+                  restSeconds: Value(
+                    (exercise['rest_seconds'] as num?)?.toInt(),
+                  ),
+                  sequenceOrder: Value(
+                    (exercise['sequence_order'] as num?)?.toInt() ?? 0,
+                  ),
+                  createdAt:
+                      _parseDate(exercise['created_at']) ?? DateTime.now(),
+                  updatedAt:
+                      _parseDate(exercise['updated_at']) ?? DateTime.now(),
+                  syncStatus: const Value(SyncStatuses.synced),
+                  lastSyncedAt: Value(DateTime.now()),
+                ),
+              );
         }
       }
     });
@@ -466,11 +485,9 @@ class SyncService {
       final session = (payload['session'] as Map<String, dynamic>?) ?? row;
       final sessionId =
           (session['id'] as String?) ?? (row['session_id'] as String);
-      final existing =
-          await (_database.select(_database.workoutSessionsLocal)..where(
-                (tbl) => tbl.id.equals(sessionId),
-              ))
-              .getSingleOrNull();
+      final existing = await (_database.select(
+        _database.workoutSessionsLocal,
+      )..where((tbl) => tbl.id.equals(sessionId))).getSingleOrNull();
 
       if (existing != null && existing.completedAt == null) {
         continue;
@@ -485,6 +502,10 @@ class SyncService {
               name: (session['name'] as String?) ?? 'Workout',
               routineDayId: Value(session['routine_day_id'] as String?),
               startedAt: _parseDate(session['started_at']) ?? DateTime.now(),
+              activeDurationSeconds: Value(
+                (session['active_duration_seconds'] as num?)?.toInt() ?? 0,
+              ),
+              timerStartedAt: Value(_parseDate(session['timer_started_at'])),
               completedAt: Value(
                 _parseDate(session['completed_at']) ??
                     _parseDate(row['completed_at']),
@@ -500,8 +521,7 @@ class SyncService {
       final exercises = (payload['exercises'] as List<dynamic>? ?? const []);
       for (final exerciseItem in exercises) {
         final exercise = exerciseItem as Map<String, dynamic>;
-        final sessionExerciseId =
-            (exercise['id'] as String?) ?? _uuid.v4();
+        final sessionExerciseId = (exercise['id'] as String?) ?? _uuid.v4();
         await _database
             .into(_database.workoutSessionExercisesLocal)
             .insertOnConflictUpdate(
@@ -512,25 +532,24 @@ class SyncService {
                 sourceRoutineDayExerciseId: Value(
                   exercise['source_routine_day_exercise_id'] as String?,
                 ),
-                exerciseName: exercise['exercise_name'] as String? ??
+                exerciseName:
+                    exercise['exercise_name'] as String? ??
                     exercise['name'] as String? ??
                     'Exercise',
-                targetSets: Value((exercise['target_sets'] as num?)?.toInt() ?? 0),
+                targetSets: Value(
+                  (exercise['target_sets'] as num?)?.toInt() ?? 0,
+                ),
                 targetReps: Value((exercise['target_reps'] as String?) ?? ''),
                 targetWeightKg: Value(
                   (exercise['target_weight_kg'] as num?)?.toDouble(),
                 ),
-                restSeconds: Value(
-                  (exercise['rest_seconds'] as num?)?.toInt(),
-                ),
+                restSeconds: Value((exercise['rest_seconds'] as num?)?.toInt()),
                 notes: Value(exercise['notes'] as String?),
                 sequenceOrder: Value(
                   (exercise['sequence_order'] as num?)?.toInt() ?? 0,
                 ),
-                createdAt:
-                    _parseDate(exercise['created_at']) ?? DateTime.now(),
-                updatedAt:
-                    _parseDate(exercise['updated_at']) ?? DateTime.now(),
+                createdAt: _parseDate(exercise['created_at']) ?? DateTime.now(),
+                updatedAt: _parseDate(exercise['updated_at']) ?? DateTime.now(),
                 syncStatus: const Value(SyncStatuses.synced),
                 lastSyncedAt: Value(DateTime.now()),
               ),
@@ -604,6 +623,9 @@ class SyncService {
         'id': day.id,
         'weekday_key': day.weekdayKey,
         'title': day.title,
+        'reminder_enabled': day.reminderEnabled,
+        'reminder_hour': day.reminderHour,
+        'reminder_minute': day.reminderMinute,
         'sequence_order': day.sequenceOrder,
         'created_at': day.createdAt.toIso8601String(),
         'updated_at': day.updatedAt.toIso8601String(),
@@ -638,15 +660,14 @@ class SyncService {
   Future<Map<String, dynamic>> _buildWorkoutArchivePayload(
     String sessionId,
   ) async {
-    final session =
-        await (_database.select(_database.workoutSessionsLocal)..where(
-              (tbl) => tbl.id.equals(sessionId),
-            ))
-            .getSingle();
+    final session = await (_database.select(
+      _database.workoutSessionsLocal,
+    )..where((tbl) => tbl.id.equals(sessionId))).getSingle();
     final exercises =
         await (_database.select(_database.workoutSessionExercisesLocal)
               ..where(
-                (tbl) => tbl.sessionId.equals(sessionId) & tbl.deletedAt.isNull(),
+                (tbl) =>
+                    tbl.sessionId.equals(sessionId) & tbl.deletedAt.isNull(),
               )
               ..orderBy([(tbl) => OrderingTerm.asc(tbl.sequenceOrder)]))
             .get();
@@ -701,6 +722,8 @@ class SyncService {
         'name': session.name,
         'routine_day_id': session.routineDayId,
         'started_at': session.startedAt.toIso8601String(),
+        'active_duration_seconds': session.activeDurationSeconds,
+        'timer_started_at': session.timerStartedAt?.toIso8601String(),
         'completed_at': session.completedAt?.toIso8601String(),
         'notes': session.notes,
         'created_at': session.createdAt.toIso8601String(),
@@ -721,42 +744,42 @@ class SyncService {
     final currentVersion = int.tryParse(existing?.value ?? '') ?? 0;
     final nextVersion = currentVersion + 1;
 
-    await _database.into(_database.syncStateLocal).insertOnConflictUpdate(
-      SyncStateLocalCompanion.insert(
-        key: SyncStateKeys.routineSnapshotVersion,
-        value: Value('$nextVersion'),
-        updatedAt: DateTime.now(),
-      ),
-    );
+    await _database
+        .into(_database.syncStateLocal)
+        .insertOnConflictUpdate(
+          SyncStateLocalCompanion.insert(
+            key: SyncStateKeys.routineSnapshotVersion,
+            value: Value('$nextVersion'),
+            updatedAt: DateTime.now(),
+          ),
+        );
 
     return nextVersion;
   }
 
   Future<String> _getOrCreateDeviceId() async {
     final existing =
-        await (_database.select(_database.syncStateLocal)..where(
-              (tbl) => tbl.key.equals(SyncStateKeys.deviceId),
-            ))
+        await (_database.select(_database.syncStateLocal)
+              ..where((tbl) => tbl.key.equals(SyncStateKeys.deviceId)))
             .getSingleOrNull();
     if (existing != null && (existing.value?.isNotEmpty ?? false)) {
       return existing.value!;
     }
 
     final deviceId = _uuid.v4();
-    await _database.into(_database.syncStateLocal).insertOnConflictUpdate(
-      SyncStateLocalCompanion.insert(
-        key: SyncStateKeys.deviceId,
-        value: Value(deviceId),
-        updatedAt: DateTime.now(),
-      ),
-    );
+    await _database
+        .into(_database.syncStateLocal)
+        .insertOnConflictUpdate(
+          SyncStateLocalCompanion.insert(
+            key: SyncStateKeys.deviceId,
+            value: Value(deviceId),
+            updatedAt: DateTime.now(),
+          ),
+        );
     return deviceId;
   }
 
-  Future<void> _recordQueueFailure(
-    SyncQueueLocalData row,
-    String error,
-  ) async {
+  Future<void> _recordQueueFailure(SyncQueueLocalData row, String error) async {
     final nextAttemptCount = row.attemptCount + 1;
     final retryDelayMinutes = nextAttemptCount <= 1 ? 1 : nextAttemptCount * 2;
     await (_database.update(
@@ -774,31 +797,31 @@ class SyncService {
   }
 
   Future<void> _markProfileSynced(String id) => _markSynced(
-        _database.profilesLocal,
-        _database.profilesLocal.id.equals(id),
-        ProfilesLocalCompanion(
-          syncStatus: const Value(SyncStatuses.synced),
-          lastSyncedAt: Value(DateTime.now()),
-        ),
-      );
+    _database.profilesLocal,
+    _database.profilesLocal.id.equals(id),
+    ProfilesLocalCompanion(
+      syncStatus: const Value(SyncStatuses.synced),
+      lastSyncedAt: Value(DateTime.now()),
+    ),
+  );
 
   Future<void> _markExerciseSynced(String id) => _markSynced(
-        _database.exercisesLocal,
-        _database.exercisesLocal.id.equals(id),
-        ExercisesLocalCompanion(
-          syncStatus: const Value(SyncStatuses.synced),
-          lastSyncedAt: Value(DateTime.now()),
-        ),
-      );
+    _database.exercisesLocal,
+    _database.exercisesLocal.id.equals(id),
+    ExercisesLocalCompanion(
+      syncStatus: const Value(SyncStatuses.synced),
+      lastSyncedAt: Value(DateTime.now()),
+    ),
+  );
 
   Future<void> _markWorkoutSessionSynced(String id) => _markSynced(
-        _database.workoutSessionsLocal,
-        _database.workoutSessionsLocal.id.equals(id),
-        WorkoutSessionsLocalCompanion(
-          syncStatus: const Value(SyncStatuses.synced),
-          lastSyncedAt: Value(DateTime.now()),
-        ),
-      );
+    _database.workoutSessionsLocal,
+    _database.workoutSessionsLocal.id.equals(id),
+    WorkoutSessionsLocalCompanion(
+      syncStatus: const Value(SyncStatuses.synced),
+      lastSyncedAt: Value(DateTime.now()),
+    ),
+  );
 
   Future<void> _markSynced<T extends Table, D>(
     TableInfo<T, D> table,

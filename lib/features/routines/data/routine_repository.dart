@@ -36,9 +36,13 @@ class RoutineRepository {
     ]);
 
     return (() async* {
-      yield await getOrCreateActiveRoutine(userId);
-      yield* updates.asyncMap((_) => getOrCreateActiveRoutine(userId));
+      yield await getActiveRoutine(userId);
+      yield* updates.asyncMap((_) => getActiveRoutine(userId));
     })();
+  }
+
+  Future<UserRoutine?> getActiveRoutine(String userId) async {
+    return _getActiveRoutine(userId);
   }
 
   Future<UserRoutine> getOrCreateActiveRoutine(String userId) async {
@@ -69,18 +73,20 @@ class RoutineRepository {
       throw StateError('weekdayKey is already in use');
     }
 
-    await _database.into(_database.routineDaysLocal).insert(
-      RoutineDaysLocalCompanion.insert(
-        id: _uuid.v4(),
-        routineId: routine.id,
-        weekdayKey: Value(normalizedWeekday),
-        title: title,
-        sequenceOrder: Value(routine.days.length),
-        createdAt: now,
-        updatedAt: now,
-        syncStatus: const Value(SyncStatuses.pendingCreate),
-      ),
-    );
+    await _database
+        .into(_database.routineDaysLocal)
+        .insert(
+          RoutineDaysLocalCompanion.insert(
+            id: _uuid.v4(),
+            routineId: routine.id,
+            weekdayKey: Value(normalizedWeekday),
+            title: title,
+            sequenceOrder: Value(routine.days.length),
+            createdAt: now,
+            updatedAt: now,
+            syncStatus: const Value(SyncStatuses.pendingCreate),
+          ),
+        );
 
     await _enqueueRoutineSnapshotUpload();
   }
@@ -91,6 +97,27 @@ class RoutineRepository {
     )..where((tbl) => tbl.id.equals(dayId))).write(
       RoutineDaysLocalCompanion(
         title: Value(title),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value(SyncStatuses.pendingUpdate),
+      ),
+    );
+
+    await _enqueueRoutineSnapshotUpload();
+  }
+
+  Future<void> updateDayReminder({
+    required String dayId,
+    required bool reminderEnabled,
+    required int? reminderHour,
+    required int? reminderMinute,
+  }) async {
+    await (_database.update(
+      _database.routineDaysLocal,
+    )..where((tbl) => tbl.id.equals(dayId))).write(
+      RoutineDaysLocalCompanion(
+        reminderEnabled: Value(reminderEnabled),
+        reminderHour: Value(reminderEnabled ? reminderHour : null),
+        reminderMinute: Value(reminderEnabled ? reminderMinute : null),
         updatedAt: Value(DateTime.now()),
         syncStatus: const Value(SyncStatuses.pendingUpdate),
       ),
@@ -122,22 +149,24 @@ class RoutineRepository {
       throw ArgumentError('exerciseId is required when adding to a routine');
     }
 
-    await _database.into(_database.routineDayExercisesLocal).insert(
-      RoutineDayExercisesLocalCompanion.insert(
-        id: _uuid.v4(),
-        routineDayId: dayId,
-        exerciseId: Value(exerciseId),
-        exerciseName: input.name,
-        targetSets: Value(input.sets),
-        targetReps: const Value(''),
-        targetWeightKg: Value(input.weightKg),
-        restSeconds: Value(input.restSeconds),
-        sequenceOrder: Value(existingCount),
-        createdAt: now,
-        updatedAt: now,
-        syncStatus: const Value(SyncStatuses.pendingCreate),
-      ),
-    );
+    await _database
+        .into(_database.routineDayExercisesLocal)
+        .insert(
+          RoutineDayExercisesLocalCompanion.insert(
+            id: _uuid.v4(),
+            routineDayId: dayId,
+            exerciseId: Value(exerciseId),
+            exerciseName: input.name,
+            targetSets: Value(input.sets),
+            targetReps: const Value(''),
+            targetWeightKg: Value(input.weightKg),
+            restSeconds: Value(input.restSeconds),
+            sequenceOrder: Value(existingCount),
+            createdAt: now,
+            updatedAt: now,
+            syncStatus: const Value(SyncStatuses.pendingCreate),
+          ),
+        );
 
     await _enqueueRoutineSnapshotUpload();
   }
@@ -188,19 +217,21 @@ class RoutineRepository {
     }
 
     final exerciseId = _uuid.v4();
-    await _database.into(_database.exercisesLocal).insert(
-      ExercisesLocalCompanion.insert(
-        id: exerciseId,
-        createdBy: Value(userId),
-        name: normalizedName,
-        category: Value(normalizedCategory),
-        description: const Value(null),
-        isSystem: const Value(false),
-        createdAt: now,
-        updatedAt: now,
-        syncStatus: const Value(SyncStatuses.pendingCreate),
-      ),
-    );
+    await _database
+        .into(_database.exercisesLocal)
+        .insert(
+          ExercisesLocalCompanion.insert(
+            id: exerciseId,
+            createdBy: Value(userId),
+            name: normalizedName,
+            category: Value(normalizedCategory),
+            description: const Value(null),
+            isSystem: const Value(false),
+            createdAt: now,
+            updatedAt: now,
+            syncStatus: const Value(SyncStatuses.pendingCreate),
+          ),
+        );
 
     await _enqueueUniqueSyncOperation(
       operation: SyncOperations.uploadCustomExercise,
@@ -273,6 +304,9 @@ class RoutineRepository {
           weekdayKey: dayRow.weekdayKey,
           weekdayLabel: routineWeekdayLabel(dayRow.weekdayKey),
           title: dayRow.title,
+          reminderEnabled: dayRow.reminderEnabled,
+          reminderHour: dayRow.reminderHour,
+          reminderMinute: dayRow.reminderMinute,
           exercises: exerciseRows
               .map(
                 (row) => RoutineExerciseDraft(
@@ -305,15 +339,17 @@ class RoutineRepository {
     final routineId = _uuid.v4();
     final now = DateTime.now();
 
-    await _database.into(_database.routinesLocal).insert(
-      RoutinesLocalCompanion.insert(
-        id: routineId,
-        userId: userId,
-        title: const Value('My Routine'),
-        createdAt: now,
-        updatedAt: now,
-      ),
-    );
+    await _database
+        .into(_database.routinesLocal)
+        .insert(
+          RoutinesLocalCompanion.insert(
+            id: routineId,
+            userId: userId,
+            title: const Value('My Routine'),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
 
     await _enqueueRoutineSnapshotUpload();
   }
@@ -349,20 +385,23 @@ class RoutineRepository {
     required String entityId,
     Map<String, dynamic>? payload,
   }) async {
-    await (_database.delete(_database.syncQueueLocal)
-      ..where(
-        (tbl) => tbl.operation.equals(operation) & tbl.entityId.equals(entityId),
-      )).go();
+    await (_database.delete(_database.syncQueueLocal)..where(
+          (tbl) =>
+              tbl.operation.equals(operation) & tbl.entityId.equals(entityId),
+        ))
+        .go();
 
-    await _database.into(_database.syncQueueLocal).insert(
-      SyncQueueLocalCompanion.insert(
-        id: _uuid.v4(),
-        operation: operation,
-        entityId: entityId,
-        payload: Value(payload == null ? null : jsonEncode(payload)),
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
+    await _database
+        .into(_database.syncQueueLocal)
+        .insert(
+          SyncQueueLocalCompanion.insert(
+            id: _uuid.v4(),
+            operation: operation,
+            entityId: entityId,
+            payload: Value(payload == null ? null : jsonEncode(payload)),
+            createdAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        );
   }
 }

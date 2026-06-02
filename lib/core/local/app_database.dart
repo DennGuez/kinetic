@@ -80,6 +80,10 @@ class RoutineDaysLocal extends Table {
   TextColumn get routineId => text().references(RoutinesLocal, #id)();
   TextColumn get weekdayKey => text().withDefault(const Constant('monday'))();
   TextColumn get title => text()();
+  BoolColumn get reminderEnabled =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get reminderHour => integer().nullable()();
+  IntColumn get reminderMinute => integer().nullable()();
   IntColumn get sequenceOrder => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
@@ -120,6 +124,9 @@ class WorkoutSessionsLocal extends Table {
   TextColumn get name => text()();
   TextColumn get routineDayId => text().nullable()();
   DateTimeColumn get startedAt => dateTime()();
+  IntColumn get activeDurationSeconds =>
+      integer().withDefault(const Constant(0))();
+  DateTimeColumn get timerStartedAt => dateTime().nullable()();
   DateTimeColumn get completedAt => dateTime().nullable()();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
@@ -200,6 +207,35 @@ class SyncStateLocal extends Table {
   Set<Column<Object>> get primaryKey => {key};
 }
 
+class NotificationsInboxLocal extends Table {
+  TextColumn get id => text()();
+  TextColumn get type => text()();
+  TextColumn get title => text()();
+  TextColumn get body => text()();
+  TextColumn get payloadJson => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get readAt => dateTime().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class NotificationSettingsLocal extends Table {
+  TextColumn get id => text()();
+  BoolColumn get notificationsEnabled =>
+      boolean().withDefault(const Constant(true))();
+  BoolColumn get restAlertsEnabled =>
+      boolean().withDefault(const Constant(true))();
+  BoolColumn get workoutRemindersEnabled =>
+      boolean().withDefault(const Constant(true))();
+  TextColumn get permissionStatus =>
+      text().withDefault(const Constant('unknown'))();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     ProfilesLocal,
@@ -212,13 +248,15 @@ class SyncStateLocal extends Table {
     WorkoutSetsLocal,
     SyncQueueLocal,
     SyncStateLocal,
+    NotificationsInboxLocal,
+    NotificationSettingsLocal,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -233,15 +271,47 @@ class AppDatabase extends _$AppDatabase {
           'DROP TABLE IF EXISTS workout_session_exercises_local',
         );
         await customStatement('DROP TABLE IF EXISTS workout_sessions_local');
-        await customStatement('DROP TABLE IF EXISTS routine_day_exercises_local');
+        await customStatement(
+          'DROP TABLE IF EXISTS routine_day_exercises_local',
+        );
         await customStatement('DROP TABLE IF EXISTS routine_days_local');
         await customStatement('DROP TABLE IF EXISTS routines_local');
         await customStatement('DROP TABLE IF EXISTS exercises_local');
         await customStatement('DROP TABLE IF EXISTS profiles_local');
         await customStatement('DROP TABLE IF EXISTS sync_queue_local');
         await customStatement('DROP TABLE IF EXISTS sync_state_local');
+        await customStatement('DROP TABLE IF EXISTS notifications_inbox_local');
+        await customStatement(
+          'DROP TABLE IF EXISTS notification_settings_local',
+        );
         await customStatement('PRAGMA foreign_keys = ON');
         await migrator.createAll();
+      } else if (from < 4) {
+        await migrator.addColumn(
+          routineDaysLocal,
+          routineDaysLocal.reminderEnabled,
+        );
+        await migrator.addColumn(
+          routineDaysLocal,
+          routineDaysLocal.reminderHour,
+        );
+        await migrator.addColumn(
+          routineDaysLocal,
+          routineDaysLocal.reminderMinute,
+        );
+        await migrator.createTable(notificationsInboxLocal);
+        await migrator.createTable(notificationSettingsLocal);
+      }
+
+      if (from < 5) {
+        await migrator.addColumn(
+          workoutSessionsLocal,
+          workoutSessionsLocal.activeDurationSeconds as GeneratedColumn<Object>,
+        );
+        await migrator.addColumn(
+          workoutSessionsLocal,
+          workoutSessionsLocal.timerStartedAt as GeneratedColumn<Object>,
+        );
       }
     },
   );
@@ -250,14 +320,17 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await delete(syncQueueLocal).go();
       await delete(syncStateLocal).go();
+      await delete(notificationsInboxLocal).go();
+      await delete(notificationSettingsLocal).go();
       await delete(workoutSetsLocal).go();
       await delete(workoutSessionExercisesLocal).go();
       await delete(workoutSessionsLocal).go();
       await delete(routineDayExercisesLocal).go();
       await delete(routineDaysLocal).go();
       await delete(routinesLocal).go();
-      await (delete(exercisesLocal)..where((tbl) => tbl.createdBy.isNotNull()))
-          .go();
+      await (delete(
+        exercisesLocal,
+      )..where((tbl) => tbl.createdBy.isNotNull())).go();
       await delete(profilesLocal).go();
     });
   }

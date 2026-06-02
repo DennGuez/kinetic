@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/app_env.dart';
 import 'core/providers/app_bootstrap_provider.dart';
+import 'core/providers/app_lifecycle_provider.dart';
+import 'core/providers/notifications_provider.dart';
 import 'core/providers/session_provider.dart';
 import 'core/providers/sync_provider.dart';
 import 'router/app_router.dart';
@@ -48,6 +50,8 @@ class _KineticAppState extends ConsumerState<KineticApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    ref.read(appLifecycleProvider.notifier).update(state);
+
     if (state != AppLifecycleState.resumed) {
       return;
     }
@@ -58,6 +62,7 @@ class _KineticAppState extends ConsumerState<KineticApp>
     }
 
     unawaited(ref.read(syncServiceProvider).syncNow());
+    unawaited(ref.read(notificationBootstrapProvider.future));
   }
 
   @override

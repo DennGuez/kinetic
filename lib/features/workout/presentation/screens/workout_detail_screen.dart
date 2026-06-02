@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../theme/app_colors.dart';
 import '../../../../theme/app_typography.dart';
 import '../../domain/entities/session_exercise.dart';
+import '../../domain/entities/workout_session.dart';
 import '../../domain/entities/workout_set.dart';
 import '../providers/workout_providers.dart';
 import '../../../home/presentation/widgets/start_workout_fab.dart';
 
 class WorkoutDetailScreen extends ConsumerWidget {
-  const WorkoutDetailScreen({
-    super.key,
-    this.sessionId,
-  });
+  const WorkoutDetailScreen({super.key, this.sessionId});
 
   final String? sessionId;
 
@@ -55,16 +54,117 @@ class WorkoutDetailScreen extends ConsumerWidget {
   }
 }
 
-class _WorkoutDetailScaffold extends ConsumerWidget {
+class _WorkoutDetailScaffold extends ConsumerStatefulWidget {
   const _WorkoutDetailScaffold({required this.snapshot});
 
   final ActiveWorkoutState? snapshot;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sessionSnapshot = snapshot;
-    final isCompletedSession =
-        sessionSnapshot?.session.completedAt != null;
+  ConsumerState<_WorkoutDetailScaffold> createState() =>
+      _WorkoutDetailScaffoldState();
+}
+
+class _WorkoutDetailScaffoldState
+    extends ConsumerState<_WorkoutDetailScaffold> {
+  ActiveWorkoutState? _lastVisibleSnapshot;
+  bool _isFinishingWorkout = false;
+  late final ActiveWorkoutNotifier _activeWorkoutNotifier;
+
+  @override
+  void dispose() {
+    final snapshot = _lastVisibleSnapshot;
+    if (!_isFinishingWorkout &&
+        widget.snapshot?.session.completedAt == null &&
+        snapshot != null) {
+      _activeWorkoutNotifier.pauseWorkoutTimer(snapshot.session.id);
+    }
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _activeWorkoutNotifier = ref.read(activeWorkoutProvider.notifier);
+    _lastVisibleSnapshot = widget.snapshot;
+  }
+
+  @override
+  void didUpdateWidget(covariant _WorkoutDetailScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.snapshot != null) {
+      _lastVisibleSnapshot = widget.snapshot;
+    }
+  }
+
+  Future<void> _handleFinishWorkout(ActiveWorkoutState sessionSnapshot) async {
+    if (_isFinishingWorkout) {
+      return;
+    }
+
+    setState(() {
+      _isFinishingWorkout = true;
+      _lastVisibleSnapshot = sessionSnapshot;
+    });
+
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+
+    ref
+        .read(restTimerProvider.notifier)
+        .cancelForSession(sessionSnapshot.session.id);
+
+    try {
+      await ref.read(activeWorkoutProvider.notifier).completeWorkout();
+      if (!mounted) {
+        return;
+      }
+
+      await _showWorkoutCompletedFeedback(context);
+      if (mounted) {
+        router.go('/home');
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isFinishingWorkout = false;
+      });
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not finish workout. Try again.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessionSnapshot =
+        widget.snapshot ?? (_isFinishingWorkout ? _lastVisibleSnapshot : null);
+    final isCompletedSession = sessionSnapshot?.session.completedAt != null;
+
+    if (sessionSnapshot != null) {
+      ref.listen<RestTimerViewState?>(
+        sessionRestTimerProvider((
+          sessionId: sessionSnapshot.session.id,
+          isCompleted: isCompletedSession,
+        )),
+        (previous, next) {
+          final hasJustFinished =
+              next != null &&
+              next.isFinished &&
+              !next.hasAlerted &&
+              (previous == null || !previous.isFinished);
+          if (!hasJustFinished) {
+            return;
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            HapticFeedback.mediumImpact();
+            ref.read(restTimerProvider.notifier).markAlerted();
+          });
+        },
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.surfaceContainerLowest,
@@ -76,7 +176,11 @@ class _WorkoutDetailScaffold extends ConsumerWidget {
                 children: [
                   Column(
                     children: [
-                      _WorkoutHeader(title: sessionSnapshot.session.name),
+                      _WorkoutHeader(session: sessionSnapshot.session),
+                      _RestTimerBanner(
+                        sessionId: sessionSnapshot.session.id,
+                        isCompletedSession: isCompletedSession,
+                      ),
                       Expanded(
                         child: ListView(
                           padding: EdgeInsets.fromLTRB(
@@ -89,6 +193,7 @@ class _WorkoutDetailScaffold extends ConsumerWidget {
                             for (final sessionExercise
                                 in sessionSnapshot.exercises) ...[
                               _ExerciseCard(
+                                sessionId: sessionSnapshot.session.id,
                                 sessionExercise: sessionExercise,
                                 sets:
                                     sessionSnapshot.sets[sessionExercise.id] ??
@@ -112,19 +217,10 @@ class _WorkoutDetailScaffold extends ConsumerWidget {
                       right: 0,
                       bottom: 0,
                       child: _FinishWorkoutBar(
-                        onPressed: () async {
-                          await ref
-                              .read(activeWorkoutProvider.notifier)
-                              .completeWorkout();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Sesion completada'),
-                              ),
-                            );
-                            context.go('/home');
-                          }
-                        },
+                        isLoading: _isFinishingWorkout,
+                        onPressed: _isFinishingWorkout
+                            ? null
+                            : () => _handleFinishWorkout(sessionSnapshot),
                       ),
                     ),
                 ],
@@ -135,9 +231,9 @@ class _WorkoutDetailScaffold extends ConsumerWidget {
 }
 
 class _WorkoutHeader extends StatelessWidget {
-  const _WorkoutHeader({required this.title});
+  const _WorkoutHeader({required this.session});
 
-  final String title;
+  final WorkoutSession session;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +243,9 @@ class _WorkoutHeader extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainerLowest.withValues(alpha: 0.92),
         border: Border(
-          bottom: BorderSide(color: AppColors.surfaceContainer.withValues(alpha: 1)),
+          bottom: BorderSide(
+            color: AppColors.surfaceContainer.withValues(alpha: 1),
+          ),
         ),
       ),
       child: Row(
@@ -165,24 +263,143 @@ class _WorkoutHeader extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              title,
+              session.name,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: AppTypography.headlineMd.copyWith(color: AppColors.primary),
+              style: AppTypography.headlineMd.copyWith(
+                color: AppColors.primary,
+              ),
             ),
           ),
-          IconButton(
-            onPressed: () {},
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            alignment: Alignment.centerRight,
-            icon: const Icon(
-              Icons.timer_outlined,
-              color: AppColors.primaryFixed,
-              size: 24,
+          SizedBox(
+            width: 84,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: _SessionElapsedChip(session: session),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SessionElapsedChip extends ConsumerWidget {
+  const _SessionElapsedChip({required this.session});
+
+  final WorkoutSession session;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final elapsed = ref.watch(
+      sessionElapsedProvider((
+        startedAt: session.startedAt,
+        activeDurationSeconds: session.activeDurationSeconds,
+        timerStartedAt: session.timerStartedAt,
+        completedAt: session.completedAt,
+      )),
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Text(
+        _formatElapsed(elapsed),
+        style: AppTypography.labelBold.copyWith(
+          color: AppColors.primaryFixed,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+class _RestTimerBanner extends ConsumerWidget {
+  const _RestTimerBanner({
+    required this.sessionId,
+    required this.isCompletedSession,
+  });
+
+  final String sessionId;
+  final bool isCompletedSession;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timerState = ref.watch(
+      sessionRestTimerProvider((
+        sessionId: sessionId,
+        isCompleted: isCompletedSession,
+      )),
+    );
+    if (timerState == null) {
+      return const SizedBox.shrink();
+    }
+
+    final isFinished = timerState.isFinished;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isFinished
+              ? AppColors.primaryFixed.withValues(alpha: 0.18)
+              : AppColors.surfaceContainer,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isFinished
+                ? AppColors.primaryFixed
+                : AppColors.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isFinished
+                      ? Icons.notifications_active
+                      : Icons.timer_outlined,
+                  size: 18,
+                  color: isFinished
+                      ? AppColors.primaryFixed
+                      : AppColors.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  isFinished
+                      ? 'Rest finished · Ready'
+                      : 'Rest · ${_formatCountdown(timerState.remainingSeconds)}',
+                  style: AppTypography.labelBold.copyWith(
+                    color: isFinished
+                        ? AppColors.primaryFixed
+                        : AppColors.onBackground,
+                  ),
+                ),
+              ],
+            ),
+            if (!isFinished) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: timerState.progress,
+                  minHeight: 6,
+                  backgroundColor: AppColors.surfaceContainerHigh,
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    AppColors.primaryFixed,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -243,7 +460,9 @@ class _EmptyExerciseListState extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.outlineVariant.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: AppColors.outlineVariant.withValues(alpha: 0.3),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.5),
@@ -254,9 +473,7 @@ class _EmptyExerciseListState extends StatelessWidget {
       ),
       child: Text(
         'No exercises added yet. Start from your routine to populate this session.',
-        style: AppTypography.bodySm.copyWith(
-          color: AppColors.onSurfaceVariant,
-        ),
+        style: AppTypography.bodySm.copyWith(color: AppColors.onSurfaceVariant),
       ),
     );
   }
@@ -264,11 +481,13 @@ class _EmptyExerciseListState extends StatelessWidget {
 
 class _ExerciseCard extends ConsumerWidget {
   const _ExerciseCard({
+    required this.sessionId,
     required this.sessionExercise,
     required this.sets,
     required this.isCompletedSession,
   });
 
+  final String sessionId;
   final SessionExercise sessionExercise;
   final List<WorkoutSet> sets;
   final bool isCompletedSession;
@@ -277,6 +496,7 @@ class _ExerciseCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(activeWorkoutProvider.notifier);
     final repository = ref.read(workoutRepositoryProvider);
+    final restTimerNotifier = ref.read(restTimerProvider.notifier);
     final exerciseName = sessionExercise.exercise?.name ?? 'Exercise';
     final exerciseId = sessionExercise.exerciseId;
     final canOpenHistory = exerciseId.isNotEmpty;
@@ -338,7 +558,10 @@ class _ExerciseCard extends ConsumerWidget {
                       )
                     : null,
                 padding: const EdgeInsets.only(bottom: 8, left: 8),
-                constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
                 icon: Icon(
                   Icons.more_horiz,
                   color: canOpenHistory
@@ -374,16 +597,34 @@ class _ExerciseCard extends ConsumerWidget {
               onToggleComplete: () async {
                 if (isCompletedSession) {
                   await repository.updateSet(
-                    sets[index].copyWith(
-                      isCompleted: !sets[index].isCompleted,
-                    ),
+                    sets[index].copyWith(isCompleted: !sets[index].isCompleted),
                   );
                   return;
                 }
+                final nextCompleted = !sets[index].isCompleted;
                 await notifier.toggleSetCompleted(
                   sets[index].id,
                   sessionExercise.id,
                 );
+                if (nextCompleted) {
+                  final restSeconds = sessionExercise.restSeconds ?? 0;
+                  if (restSeconds > 0) {
+                    restTimerNotifier.start(
+                      sessionId: sessionId,
+                      sessionExerciseId: sessionExercise.id,
+                      setId: sets[index].id,
+                      durationSeconds: restSeconds,
+                    );
+                  } else {
+                    restTimerNotifier.cancel();
+                  }
+                } else {
+                  restTimerNotifier.cancelForSet(
+                    sessionId: sessionId,
+                    sessionExerciseId: sessionExercise.id,
+                    setId: sets[index].id,
+                  );
+                }
               },
             ),
             if (index < sets.length - 1) const SizedBox(height: 4),
@@ -407,9 +648,16 @@ class _SetTableHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: [
-          SizedBox(width: 40, child: Text('SET', textAlign: TextAlign.center, style: style)),
-          Expanded(child: Text('KG', textAlign: TextAlign.center, style: style)),
-          Expanded(child: Text('REPS', textAlign: TextAlign.center, style: style)),
+          SizedBox(
+            width: 40,
+            child: Text('SET', textAlign: TextAlign.center, style: style),
+          ),
+          Expanded(
+            child: Text('KG', textAlign: TextAlign.center, style: style),
+          ),
+          Expanded(
+            child: Text('REPS', textAlign: TextAlign.center, style: style),
+          ),
           const SizedBox(
             width: 48,
             child: Icon(
@@ -458,7 +706,9 @@ class _SetRowState extends State<_SetRow> {
       text: _formatWeight(widget.workoutSet.weight),
     );
     _repsController = TextEditingController(
-      text: widget.workoutSet.reps == 0 ? '' : widget.workoutSet.reps.toString(),
+      text: widget.workoutSet.reps == 0
+          ? ''
+          : widget.workoutSet.reps.toString(),
     );
     _weightFocusNode = FocusNode()..addListener(_handleFocusChange);
     _repsFocusNode = FocusNode()..addListener(_handleFocusChange);
@@ -471,8 +721,9 @@ class _SetRowState extends State<_SetRow> {
       _weightController.text = _formatWeight(widget.workoutSet.weight);
     }
     if (oldWidget.workoutSet.reps != widget.workoutSet.reps) {
-      _repsController.text =
-          widget.workoutSet.reps == 0 ? '' : widget.workoutSet.reps.toString();
+      _repsController.text = widget.workoutSet.reps == 0
+          ? ''
+          : widget.workoutSet.reps.toString();
     }
   }
 
@@ -497,7 +748,8 @@ class _SetRowState extends State<_SetRow> {
   }
 
   Future<void> _commitChanges() async {
-    final weight = double.tryParse(_weightController.text.replaceAll(',', '.')) ?? 0;
+    final weight =
+        double.tryParse(_weightController.text.replaceAll(',', '.')) ?? 0;
     final reps = int.tryParse(_repsController.text) ?? 0;
     if (weight == widget.workoutSet.weight && reps == widget.workoutSet.reps) {
       return;
@@ -521,7 +773,9 @@ class _SetRowState extends State<_SetRow> {
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: widget.isActive
-                ? Border.all(color: AppColors.primaryFixed.withValues(alpha: 0.2))
+                ? Border.all(
+                    color: AppColors.primaryFixed.withValues(alpha: 0.2),
+                  )
                 : null,
           ),
           child: Opacity(
@@ -602,8 +856,10 @@ class _SetRowState extends State<_SetRow> {
                             color: isCompleted
                                 ? AppColors.primaryFixed
                                 : widget.isActive
-                                    ? AppColors.primaryFixed
-                                    : AppColors.outlineVariant.withValues(alpha: 0.5),
+                                ? AppColors.primaryFixed
+                                : AppColors.outlineVariant.withValues(
+                                    alpha: 0.5,
+                                  ),
                           ),
                         ),
                         child: Icon(
@@ -614,8 +870,8 @@ class _SetRowState extends State<_SetRow> {
                           color: isCompleted
                               ? AppColors.primaryFixed
                               : widget.isActive
-                                  ? AppColors.primaryFixed
-                                  : AppColors.onSurfaceVariant,
+                              ? AppColors.primaryFixed
+                              : AppColors.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -707,9 +963,10 @@ class _SetInput extends StatelessWidget {
 }
 
 class _FinishWorkoutBar extends StatelessWidget {
-  const _FinishWorkoutBar({required this.onPressed});
+  const _FinishWorkoutBar({required this.onPressed, this.isLoading = false});
 
-  final Future<void> Function() onPressed;
+  final Future<void> Function()? onPressed;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
@@ -741,15 +998,168 @@ class _FinishWorkoutBar extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                'FINISH WORKOUT',
-                style: AppTypography.labelBold,
-              ),
-              const SizedBox(width: 8),
-              const Icon(Icons.flag_outlined, size: 20),
+              if (isLoading) ...[
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.onPrimaryFixed,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text('FINISHING...', style: AppTypography.labelBold),
+              ] else ...[
+                Text('FINISH WORKOUT', style: AppTypography.labelBold),
+                const SizedBox(width: 8),
+                const Icon(Icons.flag_outlined, size: 20),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+Future<void> _showWorkoutCompletedFeedback(BuildContext context) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierLabel: 'Workout completed',
+    barrierColor: Colors.black.withValues(alpha: 0.6),
+    transitionDuration: const Duration(milliseconds: 300),
+    pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      Future<void>.delayed(const Duration(milliseconds: 1400), () {
+        if (navigator.mounted && navigator.canPop()) {
+          navigator.pop();
+        }
+      });
+
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24),
+          child: _WorkoutCompletedCard(),
+        ),
+      );
+    },
+    transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutBack,
+        reverseCurve: Curves.easeIn,
+      );
+      return FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.88, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _WorkoutCompletedCard extends StatefulWidget {
+  const _WorkoutCompletedCard();
+
+  @override
+  State<_WorkoutCompletedCard> createState() => _WorkoutCompletedCardState();
+}
+
+class _WorkoutCompletedCardState extends State<_WorkoutCompletedCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _pulse = Tween<double>(
+      begin: 0.96,
+      end: 1.04,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainer,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: AppColors.primaryFixed.withValues(alpha: 0.35),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryFixed.withValues(alpha: 0.18),
+            blurRadius: 28,
+            offset: const Offset(0, 16),
+          ),
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ScaleTransition(
+            scale: _pulse,
+            child: Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [AppColors.primaryFixed, AppColors.primary],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryFixed.withValues(alpha: 0.4),
+                    blurRadius: 22,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                size: 42,
+                color: AppColors.onPrimaryFixed,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Sesion completada',
+            textAlign: TextAlign.center,
+            style: AppTypography.headlineMd.copyWith(color: AppColors.primary),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Buen trabajo. Tu progreso ya quedó guardado.',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodySm.copyWith(
+              color: AppColors.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -760,6 +1170,25 @@ String _formatWeight(double weight) {
     return weight.toInt().toString();
   }
   return weight.toStringAsFixed(1);
+}
+
+String _formatCountdown(int totalSeconds) {
+  final safeSeconds = totalSeconds < 0 ? 0 : totalSeconds;
+  final minutes = safeSeconds ~/ 60;
+  final seconds = safeSeconds % 60;
+  return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+}
+
+String _formatElapsed(Duration duration) {
+  final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
+  final hours = totalSeconds ~/ 3600;
+  final minutes = (totalSeconds % 3600) ~/ 60;
+  final seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return '$hours:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+  return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
 }
 
 String _buildPreviousLabel({

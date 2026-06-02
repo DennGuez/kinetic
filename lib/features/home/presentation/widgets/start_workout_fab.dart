@@ -66,6 +66,11 @@ class StartWorkoutFab extends ConsumerWidget {
           }
 
           if (context.mounted) {
+            await ref
+                .read(activeWorkoutProvider.notifier)
+                .resumeWorkoutTimer(activeWorkout.session.id);
+          }
+          if (context.mounted) {
             context.push('/workout-detail');
           }
         },

@@ -15,6 +15,10 @@ abstract class WorkoutRepository {
     required String routineDayId,
   });
 
+  Future<void> pauseSessionTimer(String sessionId);
+
+  Future<void> resumeSessionTimer(String sessionId);
+
   Future<WorkoutSession> completeSession(String sessionId, {String? notes});
 
   Future<void> deleteSession(String sessionId);

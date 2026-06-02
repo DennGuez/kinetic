@@ -36,6 +36,12 @@ class SupabaseWorkoutRepository implements WorkoutRepository {
   }
 
   @override
+  Future<void> pauseSessionTimer(String sessionId) async {}
+
+  @override
+  Future<void> resumeSessionTimer(String sessionId) async {}
+
+  @override
   Future<WorkoutSession> completeSession(String sessionId, {String? notes}) {
     return _remoteDataSource.completeSession(sessionId, notes: notes);
   }

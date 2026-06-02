@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/presentation/widgets/app_tab_screen_shell.dart';
+import '../../../../core/providers/notifications_provider.dart';
 import '../../../../core/providers/session_provider.dart';
 import '../../../../core/providers/sync_provider.dart';
 import '../../../routines/domain/entities/user_routine.dart';
@@ -35,7 +36,9 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
           : routineAsync.when(
               data: (routine) {
                 if (routine == null) {
-                  return const SizedBox.shrink();
+                  return _EmptyRoutineState(
+                    onCreateFirstDay: () => _addDay(user.id),
+                  );
                 }
 
                 return Column(
@@ -136,29 +139,35 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
         .read(routineRepositoryProvider)
         .addDay(userId, selection.weekdayKey, selection.title);
     await ref.read(syncServiceProvider).syncNow();
+    final routine = await ref.read(activeRoutineProvider.future);
+    await ref.read(reminderSchedulerProvider).syncRoutineReminders(routine);
+    await ref.read(reminderSchedulerProvider).syncInboxFromRoutine(routine);
   }
 
   Future<void> _editDay(RoutineDayDraft day) async {
-    final controller = TextEditingController(text: day.title);
-    final saved = await _showTextDialog(
-      title: 'Edit workout name',
-      label: 'Workout name',
-      controller: controller,
-    );
-    if (!saved) {
+    final updated = await _showEditDayDialog(day);
+    if (updated == null) {
       return;
     }
-
-    final value = controller.text.trim();
-    if (value.isEmpty) {
-      return;
-    }
-
-    await ref.read(routineRepositoryProvider).renameDay(day.id, value);
+    await ref
+        .read(routineRepositoryProvider)
+        .renameDay(day.id, updated.title.trim());
+    await ref
+        .read(routineRepositoryProvider)
+        .updateDayReminder(
+          dayId: day.id,
+          reminderEnabled: updated.reminderEnabled,
+          reminderHour: updated.reminderHour,
+          reminderMinute: updated.reminderMinute,
+        );
     await ref.read(syncServiceProvider).syncNow();
+    final routine = await ref.read(activeRoutineProvider.future);
+    await ref.read(reminderSchedulerProvider).syncRoutineReminders(routine);
+    await ref.read(reminderSchedulerProvider).syncInboxFromRoutine(routine);
   }
 
   Future<void> _deleteDay(RoutineDayDraft day) async {
+    await ref.read(reminderSchedulerProvider).cancelReminderForDay(day.id);
     await ref.read(routineRepositoryProvider).deleteDay(day.id);
     await ref.read(syncServiceProvider).syncNow();
   }
@@ -211,14 +220,19 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
     await ref.read(syncServiceProvider).syncNow();
   }
 
-  Future<bool> _showTextDialog({
-    required String title,
-    required String label,
-    required TextEditingController controller,
-  }) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (context) {
+  Future<_EditRoutineDayResult?> _showEditDayDialog(RoutineDayDraft day) async {
+    final controller = TextEditingController(text: day.title);
+    var reminderEnabled = day.reminderEnabled;
+    TimeOfDay? reminderTime =
+        day.reminderHour != null && day.reminderMinute != null
+        ? TimeOfDay(hour: day.reminderHour!, minute: day.reminderMinute!)
+        : const TimeOfDay(hour: 18, minute: 0);
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
             return Dialog(
               backgroundColor: Colors.transparent,
               insetPadding: const EdgeInsets.symmetric(horizontal: 20),
@@ -241,14 +255,14 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      'Edit workout day',
                       style: AppTypography.headlineMd.copyWith(
                         color: AppColors.onBackground,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Keep your routine structure clean and consistent.',
+                      'Rename this workout and decide if you want a weekly reminder.',
                       style: AppTypography.bodySm.copyWith(
                         color: AppColors.onSurfaceVariant,
                       ),
@@ -259,7 +273,96 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
                       style: AppTypography.bodyLg.copyWith(
                         color: AppColors.onBackground,
                       ),
-                      decoration: _fieldDecoration(label: label),
+                      decoration: _fieldDecoration(
+                        label: 'Workout name',
+                        hint: 'Push',
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.outlineVariant),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Reminder',
+                                      style: AppTypography.labelBold.copyWith(
+                                        color: AppColors.onBackground,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      reminderEnabled
+                                          ? '${day.weekdayLabel} · ${_formatReminderTime(reminderTime!)}'
+                                          : 'Off',
+                                      style: AppTypography.bodySm.copyWith(
+                                        color: AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch(
+                                value: reminderEnabled,
+                                onChanged: (value) => setModalState(() {
+                                  reminderEnabled = value;
+                                }),
+                                activeThumbColor: AppColors.primary,
+                                activeTrackColor: AppColors.surfaceTint,
+                              ),
+                            ],
+                          ),
+                          if (reminderEnabled) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final next = await showTimePicker(
+                                  context: context,
+                                  initialTime: reminderTime!,
+                                  builder: (context, child) => Theme(
+                                    data: Theme.of(context).copyWith(
+                                      colorScheme: Theme.of(context).colorScheme
+                                          .copyWith(
+                                            primary: AppColors.primaryFixed,
+                                          ),
+                                    ),
+                                    child: child!,
+                                  ),
+                                );
+                                if (next == null) {
+                                  return;
+                                }
+                                setModalState(() {
+                                  reminderTime = next;
+                                });
+                              },
+                              icon: const Icon(Icons.schedule),
+                              label: Text(
+                                'Set time · ${_formatReminderTime(reminderTime!)}',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primaryFixed,
+                                side: BorderSide(
+                                  color: AppColors.primaryFixed.withValues(
+                                    alpha: 0.25,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 20),
                     Row(
@@ -296,8 +399,25 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
               ),
             );
           },
-        ) ??
-        false;
+        );
+      },
+    );
+
+    if (saved != true) {
+      return null;
+    }
+
+    final title = controller.text.trim();
+    if (title.isEmpty) {
+      return null;
+    }
+
+    return _EditRoutineDayResult(
+      title: title,
+      reminderEnabled: reminderEnabled,
+      reminderHour: reminderEnabled ? reminderTime?.hour : null,
+      reminderMinute: reminderEnabled ? reminderTime?.minute : null,
+    );
   }
 
   Future<_NewRoutineDaySelection?> _showAddDayDialog(
@@ -424,10 +544,7 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
       return null;
     }
 
-    return _NewRoutineDaySelection(
-      weekdayKey: selectedWeekday,
-      title: title,
-    );
+    return _NewRoutineDaySelection(weekdayKey: selectedWeekday, title: title);
   }
 
   Future<RoutineExerciseInput?> _showExerciseForm({
@@ -1072,6 +1189,74 @@ class _EditRoutineScreenState extends ConsumerState<EditRoutineScreen> {
   }
 }
 
+class _EmptyRoutineState extends StatelessWidget {
+  const _EmptyRoutineState({required this.onCreateFirstDay});
+
+  final VoidCallback onCreateFirstDay;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppColors.outlineVariant),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.calendar_today_outlined,
+              color: AppColors.primaryFixed,
+              size: 32,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Create your routine',
+              style: AppTypography.headlineMd.copyWith(
+                color: AppColors.onBackground,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Add your first workout day to start building your weekly plan.',
+              textAlign: TextAlign.center,
+              style: AppTypography.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: onCreateFirstDay,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryFixed,
+                  foregroundColor: AppColors.onPrimaryFixed,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: const Icon(Icons.add_circle_outline),
+                label: Text(
+                  'ADD FIRST DAY',
+                  style: AppTypography.labelBold.copyWith(
+                    color: AppColors.onPrimaryFixed,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ExerciseCategoryChip extends StatelessWidget {
   const _ExerciseCategoryChip({
     required this.label,
@@ -1255,6 +1440,15 @@ class _RoutineDayCard extends StatelessWidget {
                             color: AppColors.onSurface,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Reminder · ${day.reminderSummary}',
+                          style: AppTypography.bodySm.copyWith(
+                            color: day.reminderEnabled
+                                ? AppColors.primaryFixed
+                                : AppColors.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -1275,7 +1469,7 @@ class _RoutineDayCard extends StatelessWidget {
                   itemBuilder: (context) => const [
                     PopupMenuItem<String>(
                       value: 'edit',
-                      child: Text('Edit workout name'),
+                      child: Text('Edit workout & reminder'),
                     ),
                     PopupMenuItem<String>(
                       value: 'delete',
@@ -1337,6 +1531,20 @@ class _NewRoutineDaySelection {
 
   final String weekdayKey;
   final String title;
+}
+
+class _EditRoutineDayResult {
+  const _EditRoutineDayResult({
+    required this.title,
+    required this.reminderEnabled,
+    required this.reminderHour,
+    required this.reminderMinute,
+  });
+
+  final String title;
+  final bool reminderEnabled;
+  final int? reminderHour;
+  final int? reminderMinute;
 }
 
 class _RoutineExerciseTile extends StatelessWidget {
@@ -1428,4 +1636,10 @@ class _RoutineExerciseTile extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatReminderTime(TimeOfDay time) {
+  final hour = time.hour.toString().padLeft(2, '0');
+  final minute = time.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
 }

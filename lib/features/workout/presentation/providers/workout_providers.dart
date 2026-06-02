@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/database_provider.dart';
+import '../../../../core/providers/app_lifecycle_provider.dart';
+import '../../../../core/providers/notifications_provider.dart';
 import '../../../../core/providers/supabase_provider.dart';
 import '../../../../core/providers/sync_provider.dart';
 import '../../../routines/domain/entities/user_routine.dart';
@@ -41,7 +46,8 @@ final workoutStatsProvider = Provider<AsyncValue<WorkoutStats>>((ref) {
     (
       AsyncData(value: final sessionsValue),
       AsyncData(value: final routineValue),
-    ) => AsyncValue.data(_buildWorkoutStats(sessionsValue, routineValue)),
+    ) =>
+      AsyncValue.data(_buildWorkoutStats(sessionsValue, routineValue)),
     (AsyncError(:final error, :final stackTrace), _) => AsyncValue.error(
       error,
       stackTrace,
@@ -62,9 +68,10 @@ final weeklyWorkoutCardsProvider =
         (
           AsyncData(value: final sessionsValue),
           AsyncData(value: final routineValue),
-        ) => AsyncValue.data(
-          _buildWeeklyWorkoutCards(sessionsValue, routineValue),
-        ),
+        ) =>
+          AsyncValue.data(
+            _buildWeeklyWorkoutCards(sessionsValue, routineValue),
+          ),
         (AsyncError(:final error, :final stackTrace), _) => AsyncValue.error(
           error,
           stackTrace,
@@ -113,12 +120,12 @@ List<WeeklyWorkoutCardViewModel> _buildWeeklyWorkoutCards(
     'Sunday',
   ];
   final todayKey = routineWeekdayKeyForDate(DateTime.now());
-  final completedSessionsByRoutineDay = _latestCompletedSessionsByRoutineDayThisWeek(
-    sessions,
-  );
+  final completedSessionsByRoutineDay =
+      _latestCompletedSessionsByRoutineDayThisWeek(sessions);
   final completedRoutineDayIds = completedSessionsByRoutineDay.keys.toSet();
   final daysByWeekday = {
-    for (final day in routine?.days ?? const <RoutineDayDraft>[]) day.weekdayKey: day,
+    for (final day in routine?.days ?? const <RoutineDayDraft>[])
+      day.weekdayKey: day,
   };
 
   return List.generate(7, (index) {
@@ -170,8 +177,7 @@ Set<String> _completedRoutineDayIdsThisWeek(
 Map<String, WorkoutSession> _latestCompletedSessionsByRoutineDayThisWeek(
   List<WorkoutSession> sessions, {
   Set<String>? allowedRoutineDayIds,
-}
-) {
+}) {
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final monday = today.subtract(Duration(days: now.weekday - 1));
@@ -185,8 +191,7 @@ Map<String, WorkoutSession> _latestCompletedSessionsByRoutineDayThisWeek(
             allowedRoutineDayIds.contains(session.routineDayId)) &&
         !completedAt.isBefore(monday) &&
         completedAt.isBefore(nextMonday);
-  }).toList()
-    ..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+  }).toList()..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
 
   final result = <String, WorkoutSession>{};
   for (final session in sessionsThisWeek) {
@@ -280,6 +285,30 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutState?> {
       exercises: snapshot.exercises,
       sets: snapshot.sets,
     );
+  }
+
+  Future<void> pauseWorkoutTimer(String sessionId) async {
+    await _repository.pauseSessionTimer(sessionId);
+    final snapshot = await _repository.getActiveWorkout();
+    state = snapshot == null
+        ? null
+        : ActiveWorkoutState(
+            session: snapshot.session,
+            exercises: snapshot.exercises,
+            sets: snapshot.sets,
+          );
+  }
+
+  Future<void> resumeWorkoutTimer(String sessionId) async {
+    await _repository.resumeSessionTimer(sessionId);
+    final snapshot = await _repository.getActiveWorkout();
+    state = snapshot == null
+        ? null
+        : ActiveWorkoutState(
+            session: snapshot.session,
+            exercises: snapshot.exercises,
+            sets: snapshot.sets,
+          );
   }
 
   Future<void> cancelWorkout() async {
@@ -442,9 +471,246 @@ final workoutSessionSnapshotProvider =
     });
 
 final exerciseHistoryProvider =
-    StreamProvider.family<List<ExerciseHistoryEntry>, String>((ref, exerciseId) {
+    StreamProvider.family<List<ExerciseHistoryEntry>, String>((
+      ref,
+      exerciseId,
+    ) {
       final repository = ref.watch(workoutRepositoryProvider);
       return repository.watchExerciseHistory(exerciseId);
+    });
+
+final _workoutClockProvider = NotifierProvider<_WorkoutClockNotifier, DateTime>(
+  _WorkoutClockNotifier.new,
+);
+
+class _WorkoutClockNotifier extends Notifier<DateTime> {
+  Timer? _timer;
+
+  @override
+  DateTime build() {
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      state = DateTime.now();
+    });
+    ref.onDispose(() {
+      _timer?.cancel();
+      _timer = null;
+    });
+    return DateTime.now();
+  }
+}
+
+typedef SessionTiming = ({
+  DateTime startedAt,
+  int activeDurationSeconds,
+  DateTime? timerStartedAt,
+  DateTime? completedAt,
+});
+
+final sessionElapsedProvider = Provider.family<Duration, SessionTiming>((
+  ref,
+  timing,
+) {
+  if (timing.completedAt != null) {
+    return Duration(seconds: timing.activeDurationSeconds);
+  }
+  if (timing.timerStartedAt == null) {
+    return Duration(seconds: timing.activeDurationSeconds);
+  }
+  ref.watch(_workoutClockProvider);
+  return Duration(
+    seconds:
+        timing.activeDurationSeconds +
+        DateTime.now().difference(timing.timerStartedAt!).inSeconds,
+  );
+});
+
+class RestTimerState {
+  const RestTimerState({
+    required this.sessionId,
+    required this.sessionExerciseId,
+    required this.setId,
+    required this.durationSeconds,
+    required this.startedAt,
+    this.hasAlerted = false,
+  });
+
+  final String sessionId;
+  final String sessionExerciseId;
+  final String setId;
+  final int durationSeconds;
+  final DateTime startedAt;
+  final bool hasAlerted;
+
+  DateTime get endAt => startedAt.add(Duration(seconds: durationSeconds));
+
+  RestTimerState copyWith({
+    String? sessionId,
+    String? sessionExerciseId,
+    String? setId,
+    int? durationSeconds,
+    DateTime? startedAt,
+    bool? hasAlerted,
+  }) {
+    return RestTimerState(
+      sessionId: sessionId ?? this.sessionId,
+      sessionExerciseId: sessionExerciseId ?? this.sessionExerciseId,
+      setId: setId ?? this.setId,
+      durationSeconds: durationSeconds ?? this.durationSeconds,
+      startedAt: startedAt ?? this.startedAt,
+      hasAlerted: hasAlerted ?? this.hasAlerted,
+    );
+  }
+}
+
+class RestTimerViewState {
+  const RestTimerViewState({
+    required this.sessionExerciseId,
+    required this.setId,
+    required this.durationSeconds,
+    required this.remainingSeconds,
+    required this.isFinished,
+    required this.hasAlerted,
+  });
+
+  final String sessionExerciseId;
+  final String setId;
+  final int durationSeconds;
+  final int remainingSeconds;
+  final bool isFinished;
+  final bool hasAlerted;
+
+  double get progress {
+    if (durationSeconds <= 0) {
+      return 0;
+    }
+    return (remainingSeconds / durationSeconds).clamp(0.0, 1.0);
+  }
+}
+
+final restTimerProvider = NotifierProvider<RestTimerNotifier, RestTimerState?>(
+  RestTimerNotifier.new,
+);
+
+class RestTimerNotifier extends Notifier<RestTimerState?> {
+  Timer? _completionTimer;
+
+  @override
+  RestTimerState? build() {
+    ref.onDispose(() {
+      _completionTimer?.cancel();
+      _completionTimer = null;
+    });
+    return null;
+  }
+
+  void start({
+    required String sessionId,
+    required String sessionExerciseId,
+    required String setId,
+    required int durationSeconds,
+  }) {
+    _completionTimer?.cancel();
+    if (durationSeconds <= 0) {
+      state = null;
+      return;
+    }
+
+    state = RestTimerState(
+      sessionId: sessionId,
+      sessionExerciseId: sessionExerciseId,
+      setId: setId,
+      durationSeconds: durationSeconds,
+      startedAt: DateTime.now(),
+    );
+
+    _completionTimer = Timer(Duration(seconds: durationSeconds), () async {
+      final lifecycle = ref.read(appLifecycleProvider);
+      if (lifecycle == AppLifecycleState.resumed) {
+        return;
+      }
+
+      final settings = await ref
+          .read(notificationsRepositoryProvider)
+          .getSettings();
+      if (!settings.notificationsEnabled || !settings.restAlertsEnabled) {
+        return;
+      }
+
+      await ref
+          .read(localNotificationsServiceProvider)
+          .showRestFinishedNotification();
+    });
+  }
+
+  void cancel() {
+    _completionTimer?.cancel();
+    _completionTimer = null;
+    state = null;
+  }
+
+  void cancelForSet({
+    required String sessionId,
+    required String sessionExerciseId,
+    required String setId,
+  }) {
+    final current = state;
+    if (current == null) {
+      return;
+    }
+    if (current.sessionId != sessionId ||
+        current.sessionExerciseId != sessionExerciseId ||
+        current.setId != setId) {
+      return;
+    }
+    _completionTimer?.cancel();
+    _completionTimer = null;
+    state = null;
+  }
+
+  void cancelForSession(String sessionId) {
+    final current = state;
+    if (current == null || current.sessionId != sessionId) {
+      return;
+    }
+    _completionTimer?.cancel();
+    _completionTimer = null;
+    state = null;
+  }
+
+  void markAlerted() {
+    final current = state;
+    if (current == null || current.hasAlerted) {
+      return;
+    }
+    state = current.copyWith(hasAlerted: true);
+  }
+}
+
+final sessionRestTimerProvider =
+    Provider.family<
+      RestTimerViewState?,
+      ({String sessionId, bool isCompleted})
+    >((ref, params) {
+      if (params.isCompleted) {
+        return null;
+      }
+
+      ref.watch(_workoutClockProvider);
+      final state = ref.watch(restTimerProvider);
+      if (state == null || state.sessionId != params.sessionId) {
+        return null;
+      }
+
+      final remaining = state.endAt.difference(DateTime.now()).inSeconds;
+      final remainingSeconds = remaining > 0 ? remaining : 0;
+      return RestTimerViewState(
+        sessionExerciseId: state.sessionExerciseId,
+        setId: state.setId,
+        durationSeconds: state.durationSeconds,
+        remainingSeconds: remainingSeconds,
+        isFinished: remainingSeconds == 0,
+        hasAlerted: state.hasAlerted,
+      );
     });
 
 enum WeeklyWorkoutCardState { completed, current, pending }
