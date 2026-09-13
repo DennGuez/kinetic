@@ -24,11 +24,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final weeklyCardsAsync = ref.watch(weeklyWorkoutCardsProvider);
     final activeWorkout = ref.watch(activeWorkoutProvider);
-    final weeklyCards = weeklyCardsAsync.asData?.value ?? const <WeeklyWorkoutCardViewModel>[];
-    final selectedCard = weeklyCards.cast<WeeklyWorkoutCardViewModel?>().firstWhere(
-      (card) => card?.routineDayId == _selectedRoutineDayId,
-      orElse: () => null,
-    );
+    final weeklyCards =
+        weeklyCardsAsync.asData?.value ?? const <WeeklyWorkoutCardViewModel>[];
+    final selectedCard = weeklyCards
+        .cast<WeeklyWorkoutCardViewModel?>()
+        .firstWhere(
+          (card) => card?.routineDayId == _selectedRoutineDayId,
+          orElse: () => null,
+        );
 
     if (activeWorkout != null && _selectedRoutineDayId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -179,7 +182,9 @@ class _WeeklyCardsList extends StatelessWidget {
           dayName: card.dayName,
           workoutName: card.workoutName,
           state: card.state,
-          isSelected: !hasActiveWorkout &&
+          isEmptyRoutineDay: card.isEmptyRoutineDay,
+          isSelected:
+              !hasActiveWorkout &&
               card.routineDayId != null &&
               card.routineDayId == selectedRoutineDayId,
           onTap: card.routineDayId == null || hasActiveWorkout

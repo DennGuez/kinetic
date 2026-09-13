@@ -19,7 +19,15 @@ final appBootstrapProvider = FutureProvider<void>((ref) async {
   try {
     await ref.read(workoutRepositoryProvider).seedExercisesIfEmpty();
     await ref.watch(profileBootstrapProvider.future);
-    await ref.read(syncServiceProvider).syncNow();
+    unawaited(
+      ref.read(syncServiceProvider).syncNow().catchError((
+        Object error,
+        StackTrace stackTrace,
+      ) {
+        debugPrint('post-login sync failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }),
+    );
     unawaited(
       ref.read(notificationBootstrapProvider.future).catchError((
         Object error,

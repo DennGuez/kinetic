@@ -45,11 +45,33 @@ class StartWorkoutFab extends ConsumerWidget {
               return;
             }
 
-            if (selectedCard!.isCompleted) {
+            final card = selectedCard!;
+            if (card.isCompleted) {
               onWorkoutStarted?.call();
               if (context.mounted) {
                 context.push(
-                  '/workout-detail?sessionId=${Uri.encodeComponent(selectedCard!.completedSessionId!)}',
+                  '/workout-detail?sessionId=${Uri.encodeComponent(card.completedSessionId!)}',
+                );
+              }
+              return;
+            }
+
+            if (card.isEmptyRoutineDay) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Add exercises to ${card.workoutName} before starting.',
+                    ),
+                    action: SnackBarAction(
+                      label: 'Edit routine',
+                      onPressed: () {
+                        if (context.mounted) {
+                          context.push('/edit-routine');
+                        }
+                      },
+                    ),
+                  ),
                 );
               }
               return;
@@ -57,7 +79,7 @@ class StartWorkoutFab extends ConsumerWidget {
 
             await ref
                 .read(activeWorkoutProvider.notifier)
-                .startWorkoutFromRoutineDay(selectedCard!.routineDayId!);
+                .startWorkoutFromRoutineDay(card.routineDayId!);
             onWorkoutStarted?.call();
             if (context.mounted) {
               context.push('/workout-detail');

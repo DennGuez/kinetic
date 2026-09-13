@@ -68,12 +68,14 @@ class _WorkoutDetailScaffoldState
     extends ConsumerState<_WorkoutDetailScaffold> {
   ActiveWorkoutState? _lastVisibleSnapshot;
   bool _isFinishingWorkout = false;
+  bool _isDiscardingWorkout = false;
   late final ActiveWorkoutNotifier _activeWorkoutNotifier;
 
   @override
   void dispose() {
     final snapshot = _lastVisibleSnapshot;
     if (!_isFinishingWorkout &&
+        !_isDiscardingWorkout &&
         widget.snapshot?.session.completedAt == null &&
         snapshot != null) {
       _activeWorkoutNotifier.pauseWorkoutTimer(snapshot.session.id);
@@ -97,7 +99,7 @@ class _WorkoutDetailScaffoldState
   }
 
   Future<void> _handleFinishWorkout(ActiveWorkoutState sessionSnapshot) async {
-    if (_isFinishingWorkout) {
+    if (_isFinishingWorkout || _isDiscardingWorkout) {
       return;
     }
 
@@ -137,11 +139,56 @@ class _WorkoutDetailScaffoldState
     }
   }
 
+  Future<void> _handleDiscardWorkout(ActiveWorkoutState sessionSnapshot) async {
+    if (_isFinishingWorkout || _isDiscardingWorkout) {
+      return;
+    }
+
+    final shouldDiscard = await _showDiscardWorkoutConfirmation(context);
+    if (shouldDiscard != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _isDiscardingWorkout = true;
+      _lastVisibleSnapshot = sessionSnapshot;
+    });
+
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+
+    ref
+        .read(restTimerProvider.notifier)
+        .cancelForSession(sessionSnapshot.session.id);
+
+    try {
+      await ref.read(activeWorkoutProvider.notifier).cancelWorkout();
+      if (mounted) {
+        router.go('/home');
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isDiscardingWorkout = false;
+      });
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not discard workout. Try again.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final sessionSnapshot =
-        widget.snapshot ?? (_isFinishingWorkout ? _lastVisibleSnapshot : null);
+        widget.snapshot ??
+        (_isFinishingWorkout || _isDiscardingWorkout
+            ? _lastVisibleSnapshot
+            : null);
     final isCompletedSession = sessionSnapshot?.session.completedAt != null;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
     if (sessionSnapshot != null) {
       ref.listen<RestTimerViewState?>(
@@ -173,6 +220,7 @@ class _WorkoutDetailScaffoldState
         child: sessionSnapshot == null
             ? const _EmptyWorkoutDetail()
             : Stack(
+                clipBehavior: Clip.hardEdge,
                 children: [
                   Column(
                     children: [
@@ -182,31 +230,35 @@ class _WorkoutDetailScaffoldState
                         isCompletedSession: isCompletedSession,
                       ),
                       Expanded(
-                        child: ListView(
-                          padding: EdgeInsets.fromLTRB(
-                            20,
-                            16,
-                            20,
-                            isCompletedSession ? 32 : 120,
-                          ),
-                          children: [
-                            for (final sessionExercise
-                                in sessionSnapshot.exercises) ...[
-                              _ExerciseCard(
-                                sessionId: sessionSnapshot.session.id,
-                                sessionExercise: sessionExercise,
-                                sets:
-                                    sessionSnapshot.sets[sessionExercise.id] ??
-                                    const [],
-                                isCompletedSession: isCompletedSession,
-                              ),
-                              if (sessionExercise !=
-                                  sessionSnapshot.exercises.last)
-                                const SizedBox(height: 16),
+                        child: ClipRect(
+                          child: ListView(
+                            clipBehavior: Clip.hardEdge,
+                            padding: EdgeInsets.fromLTRB(
+                              20,
+                              16,
+                              20,
+                              isCompletedSession ? 32 : 172 + bottomPadding,
+                            ),
+                            children: [
+                              for (final sessionExercise
+                                  in sessionSnapshot.exercises) ...[
+                                _ExerciseCard(
+                                  sessionId: sessionSnapshot.session.id,
+                                  sessionExercise: sessionExercise,
+                                  sets:
+                                      sessionSnapshot.sets[sessionExercise
+                                          .id] ??
+                                      const [],
+                                  isCompletedSession: isCompletedSession,
+                                ),
+                                if (sessionExercise !=
+                                    sessionSnapshot.exercises.last)
+                                  const SizedBox(height: 16),
+                              ],
+                              if (sessionSnapshot.exercises.isEmpty)
+                                const _EmptyExerciseListState(),
                             ],
-                            if (sessionSnapshot.exercises.isEmpty)
-                              const _EmptyExerciseListState(),
-                          ],
+                          ),
                         ),
                       ),
                     ],
@@ -218,7 +270,12 @@ class _WorkoutDetailScaffoldState
                       bottom: 0,
                       child: _FinishWorkoutBar(
                         isLoading: _isFinishingWorkout,
-                        onPressed: _isFinishingWorkout
+                        isDiscarding: _isDiscardingWorkout,
+                        onDiscardPressed:
+                            _isFinishingWorkout || _isDiscardingWorkout
+                            ? null
+                            : () => _handleDiscardWorkout(sessionSnapshot),
+                        onPressed: _isFinishingWorkout || _isDiscardingWorkout
                             ? null
                             : () => _handleFinishWorkout(sessionSnapshot),
                       ),
@@ -237,48 +294,51 @@ class _WorkoutHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceContainerLowest.withValues(alpha: 0.92),
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.surfaceContainer.withValues(alpha: 1),
+    return Material(
+      color: AppColors.surfaceContainerLowest.withValues(alpha: 0.98),
+      child: Container(
+        height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceContainerLowest.withValues(alpha: 0.98),
+          border: Border(
+            bottom: BorderSide(
+              color: AppColors.surfaceContainer.withValues(alpha: 1),
+            ),
           ),
         ),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => context.pop(),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            alignment: Alignment.centerLeft,
-            icon: const Icon(
-              Icons.arrow_back_ios_new,
-              color: AppColors.primaryFixed,
-              size: 24,
-            ),
-          ),
-          Expanded(
-            child: Text(
-              session.name,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: AppTypography.headlineMd.copyWith(
-                color: AppColors.primary,
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: () => context.pop(),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              alignment: Alignment.centerLeft,
+              icon: const Icon(
+                Icons.arrow_back_ios_new,
+                color: AppColors.primaryFixed,
+                size: 24,
               ),
             ),
-          ),
-          SizedBox(
-            width: 84,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _SessionElapsedChip(session: session),
+            Expanded(
+              child: Text(
+                session.name,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTypography.headlineMd.copyWith(
+                  color: AppColors.primary,
+                ),
+              ),
             ),
-          ),
-        ],
+            SizedBox(
+              width: 84,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: _SessionElapsedChip(session: session),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -764,6 +824,7 @@ class _SetRowState extends State<_SetRow> {
     final canEditValues = canEditHistory || !isCompleted;
 
     return Stack(
+      clipBehavior: Clip.hardEdge,
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -963,15 +1024,24 @@ class _SetInput extends StatelessWidget {
 }
 
 class _FinishWorkoutBar extends StatelessWidget {
-  const _FinishWorkoutBar({required this.onPressed, this.isLoading = false});
+  const _FinishWorkoutBar({
+    required this.onPressed,
+    required this.onDiscardPressed,
+    this.isLoading = false,
+    this.isDiscarding = false,
+  });
 
   final Future<void> Function()? onPressed;
+  final Future<void> Function()? onDiscardPressed;
   final bool isLoading;
+  final bool isDiscarding;
 
   @override
   Widget build(BuildContext context) {
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      padding: EdgeInsets.fromLTRB(20, 24, 20, 20 + bottomPadding),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -983,43 +1053,118 @@ class _FinishWorkoutBar extends StatelessWidget {
           ],
         ),
       ),
-      child: SizedBox(
-        height: 56,
-        width: double.infinity,
-        child: ElevatedButton(
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primaryFixed,
-            foregroundColor: AppColors.onPrimaryFixed,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (isLoading) ...[
-                const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.onPrimaryFixed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 44,
+            width: double.infinity,
+            child: TextButton.icon(
+              onPressed: onDiscardPressed,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.onSurfaceVariant,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(
+                    color: AppColors.outlineVariant.withValues(alpha: 0.45),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Text('FINISHING...', style: AppTypography.labelBold),
-              ] else ...[
-                Text('FINISH WORKOUT', style: AppTypography.labelBold),
-                const SizedBox(width: 8),
-                const Icon(Icons.flag_outlined, size: 20),
-              ],
-            ],
+              ),
+              icon: isDiscarding
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    )
+                  : const Icon(Icons.delete_outline_rounded, size: 18),
+              label: Text(
+                isDiscarding ? 'DISCARDING...' : 'DISCARD WORKOUT',
+                style: AppTypography.labelBold,
+              ),
+            ),
           ),
-        ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 56,
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: onPressed,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primaryFixed,
+                foregroundColor: AppColors.onPrimaryFixed,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (isLoading) ...[
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.onPrimaryFixed,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text('FINISHING...', style: AppTypography.labelBold),
+                  ] else ...[
+                    Text('FINISH WORKOUT', style: AppTypography.labelBold),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.flag_outlined, size: 20),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+Future<bool?> _showDiscardWorkoutConfirmation(BuildContext context) {
+  return showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        backgroundColor: AppColors.surfaceContainer,
+        title: Text(
+          'Discard workout?',
+          style: AppTypography.headlineMd.copyWith(color: AppColors.primary),
+        ),
+        content: Text(
+          'This will delete this active workout and it will not count toward your week.',
+          style: AppTypography.bodySm.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(
+              'Keep workout',
+              style: AppTypography.labelBold.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              'Discard',
+              style: AppTypography.labelBold.copyWith(color: AppColors.error),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 Future<void> _showWorkoutCompletedFeedback(BuildContext context) {
@@ -1149,7 +1294,10 @@ class _WorkoutCompletedCardState extends State<_WorkoutCompletedCard>
           Text(
             'Sesion completada',
             textAlign: TextAlign.center,
-            style: AppTypography.headlineMd.copyWith(color: AppColors.primary),
+            style: AppTypography.headlineMd.copyWith(
+              color: AppColors.primary,
+              decoration: TextDecoration.none,
+            ),
           ),
           const SizedBox(height: 10),
           Text(
@@ -1157,6 +1305,7 @@ class _WorkoutCompletedCardState extends State<_WorkoutCompletedCard>
             textAlign: TextAlign.center,
             style: AppTypography.bodySm.copyWith(
               color: AppColors.onSurfaceVariant,
+              decoration: TextDecoration.none,
             ),
           ),
         ],

@@ -1,8 +1,20 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val hasReleaseSigning = keystorePropertiesFile.exists()
+
+if (hasReleaseSigning) {
+    keystorePropertiesFile.inputStream().use { stream ->
+        keystoreProperties.load(stream)
+    }
 }
 
 android {
@@ -21,7 +33,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.kinetic.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -33,9 +44,32 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (!hasReleaseSigning) {
+                throw GradleException(
+                    "Missing android/key.properties. Copy android/key.properties.example " +
+                        "to android/key.properties, point storeFile to your local keystore, " +
+                        "and then rerun the release build.",
+                )
+            }
+            signingConfig = signingConfigs.create("release") {
+                val storeFilePath =
+                    keystoreProperties.getProperty("storeFile")
+                        ?: throw GradleException("Missing `storeFile` in android/key.properties")
+                val storePasswordValue =
+                    keystoreProperties.getProperty("storePassword")
+                        ?: throw GradleException("Missing `storePassword` in android/key.properties")
+                val keyAliasValue =
+                    keystoreProperties.getProperty("keyAlias")
+                        ?: throw GradleException("Missing `keyAlias` in android/key.properties")
+                val keyPasswordValue =
+                    keystoreProperties.getProperty("keyPassword")
+                        ?: throw GradleException("Missing `keyPassword` in android/key.properties")
+
+                storeFile = file(storeFilePath)
+                storePassword = storePasswordValue
+                keyAlias = keyAliasValue
+                keyPassword = keyPasswordValue
+            }
         }
     }
 }

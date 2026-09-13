@@ -138,9 +138,11 @@ List<WeeklyWorkoutCardViewModel> _buildWeeklyWorkoutCards(
         state: WeeklyWorkoutCardState.pending,
         routineDayId: null,
         completedSessionId: null,
+        exerciseCount: 0,
       );
     }
 
+    final exerciseCount = routineDay.exercises.length;
     if (completedRoutineDayIds.contains(routineDay.id)) {
       final completedSession = completedSessionsByRoutineDay[routineDay.id];
       return WeeklyWorkoutCardViewModel(
@@ -149,6 +151,7 @@ List<WeeklyWorkoutCardViewModel> _buildWeeklyWorkoutCards(
         state: WeeklyWorkoutCardState.completed,
         routineDayId: routineDay.id,
         completedSessionId: completedSession?.id,
+        exerciseCount: exerciseCount,
       );
     }
 
@@ -160,6 +163,7 @@ List<WeeklyWorkoutCardViewModel> _buildWeeklyWorkoutCards(
           : WeeklyWorkoutCardState.pending,
       routineDayId: routineDay.id,
       completedSessionId: null,
+      exerciseCount: exerciseCount,
     );
   });
 }
@@ -721,6 +725,7 @@ class WeeklyWorkoutCardViewModel {
   final WeeklyWorkoutCardState state;
   final String? routineDayId;
   final String? completedSessionId;
+  final int exerciseCount;
 
   const WeeklyWorkoutCardViewModel({
     required this.dayName,
@@ -728,8 +733,11 @@ class WeeklyWorkoutCardViewModel {
     required this.state,
     required this.routineDayId,
     required this.completedSessionId,
+    required this.exerciseCount,
   });
 
   bool get isCompleted =>
       state == WeeklyWorkoutCardState.completed && completedSessionId != null;
+
+  bool get isEmptyRoutineDay => routineDayId != null && exerciseCount == 0;
 }

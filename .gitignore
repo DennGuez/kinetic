@@ -17,6 +17,8 @@ migrate_working_dir/
 *.ipr
 *.iws
 .idea/
+.agents/
+antigravity/
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line
@@ -49,3 +51,10 @@ instructions.md
 
 # Environment variables
 .env
+.env.*
+!.env.example
+
+# Signing credentials
+*.keystore
+*.jks
+key.properties

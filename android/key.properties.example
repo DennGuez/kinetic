@@ -1,0 +1,4 @@
+storeFile=/absolute/path/to/kinetic-release.jks
+storePassword=change-me
+keyAlias=kinetic
+keyPassword=change-me

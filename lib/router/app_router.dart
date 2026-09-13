@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/providers/supabase_provider.dart';
 import '../features/auth/presentation/pages/welcome_page.dart';
+import '../features/auth/presentation/screens/auth_callback_screen.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/signup_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
@@ -102,7 +103,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 
   return GoRouter(
-    initialLocation: '/welcome',
+    initialLocation: supabase.auth.currentUser == null ? '/welcome' : '/home',
     refreshListenable: authStateListenable,
     redirect: (context, state) {
       final user = authStateListenable.currentUser;
@@ -126,12 +127,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/login-callback',
-        pageBuilder: (context, state) => _buildFadePage(
-          state: state,
-          child: const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          ),
-        ),
+        pageBuilder: (context, state) =>
+            _buildFadePage(state: state, child: const AuthCallbackScreen()),
       ),
       GoRoute(
         path: '/',

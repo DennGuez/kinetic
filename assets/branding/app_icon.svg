@@ -1,0 +1,17 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="glow" x1="188" y1="96" x2="836" y2="928" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1C1C1C"/>
+      <stop offset="1" stop-color="#0B0B0B"/>
+    </linearGradient>
+    <filter id="chipShadow" x="175" y="175" width="674" height="674" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="28" stdDeviation="26" flood-color="#CCFF00" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" rx="252" fill="url(#glow)"/>
+  <circle cx="512" cy="308" r="220" fill="#CCFF00" fill-opacity="0.08"/>
+  <g filter="url(#chipShadow)">
+    <rect x="236" y="236" width="552" height="552" rx="144" fill="#CCFF00"/>
+  </g>
+  <path d="M566 184L398 508H540L458 840L626 516H486L566 184Z" fill="#0C0C0C"/>
+</svg>
